@@ -6,6 +6,7 @@ import { useTasks, type Task } from './lib/store';
 import { useAccount } from './lib/account';
 import { getGeminiKey, setGeminiKey } from './lib/gemini';
 import { AccountPanel } from './components/AccountPanel';
+import { localDailyReminder } from './lib/reminders';
 import { Mascot } from './components/Bits';
 import { Calendar } from './components/Calendar';
 import { ConfirmModal, EmptyState, MemoryBox, Toast, type ToastData } from './components/Extras';
@@ -55,6 +56,16 @@ export default function App() {
       if (k && !getGeminiKey()) setGeminiKey(k);
       else if (!k && getGeminiKey()) void cloud.setCloudGeminiKey(uid, getGeminiKey());
     }).catch(() => {});
+  }, [account.cloud, uid]);
+
+  // Daily reminder while the app is open (if notifications are allowed); pushes arrive at 08:00 otherwise.
+  useEffect(() => { if (!loading) void localDailyReminder(tasks, now); }, [tasks, loading, now]);
+  // Show pushes that arrive while the app is in the foreground.
+  useEffect(() => {
+    if (!account.cloud || !uid || !('Notification' in window) || Notification.permission !== 'granted') return;
+    let off = () => {};
+    account.cloud.loadPush().then((p) => { off = p.listenForeground(); }).catch(() => {});
+    return () => off();
   }, [account.cloud, uid]);
 
   // Keep "today" fresh (crossing midnight changes every badge).
@@ -197,7 +208,8 @@ export default function App() {
         if (account.cloud && uid) account.cloud.setCloudGeminiKey(uid, getGeminiKey()).catch(() => {});
       }} />}
       {accountOpen && (
-        <AccountPanel enabled={account.enabled} user={account.user} taskCount={tasks.length}
+        <AccountPanel enabled={account.enabled} user={account.user} cloud={account.cloud} taskCount={tasks.length}
+          onToast={(m, err) => showToast(err ? 'error' : 'success', m)}
           onSignIn={account.signIn}
           onSignOut={async () => { await account.signOut(); setAccountOpen(false); showToast('success', 'ออกจากระบบแล้ว'); }}
           onOpenAi={() => { setAccountOpen(false); setAiSettings(true); }}

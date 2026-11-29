@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
-import { prefetchCloud } from '../lib/account';
+import { prefetchCloud, type CloudModule } from '../lib/account';
+import type { PushState } from '../lib/push';
 import type { CloudUser } from '../lib/cloud';
 import { getGeminiKey } from '../lib/gemini';
 import { Mascot } from './Bits';
@@ -7,8 +8,8 @@ import { IconSpark, IconWarn } from './Icons';
 import { Modal } from './Modal';
 
 /** Account (Google sign-in + sync) and app settings in one sheet. */
-export function AccountPanel({ enabled, user, taskCount, onSignIn, onSignOut, onOpenAi, onClose }: {
-  enabled: boolean; user: CloudUser | null; taskCount: number;
+export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSignOut, onOpenAi, onClose, onToast }: {
+  enabled: boolean; user: CloudUser | null; cloud: CloudModule | null; taskCount: number; onToast: (m: string, error?: boolean) => void;
   onSignIn: () => Promise<void>; onSignOut: () => Promise<void>; onOpenAi: () => void; onClose: () => void;
 }) {
   const id = useId();
@@ -59,6 +60,8 @@ export function AccountPanel({ enabled, user, taskCount, onSignIn, onSignOut, on
         )}
         {error && <span className="hint warn"><IconWarn width={16} height={16} />{error}</span>}
 
+        {user && cloud && <NotifyRow uid={user.uid} cloud={cloud} onToast={onToast} />}
+
         <button className="setting-row" onClick={onOpenAi}>
           <IconSpark width={20} height={20} className="ic-brand" />
           <span className="grow">ตั้งค่า AI (Gemini)</span>
@@ -72,5 +75,52 @@ export function AccountPanel({ enabled, user, taskCount, onSignIn, onSignOut, on
         </div>
       </div>
     </Modal>
+  );
+}
+
+const PUSH_TEXT: Record<PushState, string> = {
+  on: 'เปิดอยู่บนเครื่องนี้ · แจ้งงานสีแดงทุกวัน 08:00',
+  off: 'แจ้งงานที่ต้องส่งวันนี้หรือภายใน 3 วัน ทุกวัน 08:00',
+  denied: 'เบราว์เซอร์บล็อกการแจ้งเตือนของเว็บนี้ เปิดได้ในการตั้งค่าเบราว์เซอร์',
+  'needs-install': 'บน iPad/iPhone: แตะปุ่มแชร์ → “เพิ่มลงหน้าจอโฮม” แล้วเปิด Onion Memo จากไอคอนนั้น จึงจะเปิดแจ้งเตือนได้',
+  unsupported: 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน',
+};
+
+function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; onToast: (m: string, error?: boolean) => void }) {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { cloud.loadPush().then((p) => p.pushState()).then(setState).catch(() => setState('unsupported')); }, [cloud]);
+
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      const p = await cloud.loadPush();
+      if (state === 'on') {
+        await p.disablePush((t) => cloud.removeDevice(uid, t));
+        setState('off'); onToast('ปิดการแจ้งเตือนบนเครื่องนี้แล้ว');
+      } else {
+        const s = await p.enablePush((t) => cloud.saveDevice(uid, t));
+        setState(s);
+        if (s === 'on') onToast('เปิดการแจ้งเตือนแล้ว · จะแจ้งงานใกล้ส่งทุกวัน 08:00');
+      }
+    } catch {
+      onToast('เปิดการแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง', true);
+    } finally { setBusy(false); }
+  };
+
+  const canToggle = state === 'on' || state === 'off';
+  return (
+    <div className="setting-row notify">
+      <span className="bell" aria-hidden="true">🔔</span>
+      <span className="grow">
+        <span className="row-title">แจ้งเตือนงานใกล้ส่ง</span>
+        <span className="t-xs">{state ? PUSH_TEXT[state] : 'กำลังตรวจสอบ…'}</span>
+      </span>
+      {canToggle && (
+        <button className={`btn sm ${state === 'on' ? 'g' : 'p'}`} disabled={busy} onClick={toggle} aria-pressed={state === 'on'}>
+          {busy ? '…' : state === 'on' ? 'ปิด' : 'เปิด'}
+        </button>
+      )}
+    </div>
   );
 }
