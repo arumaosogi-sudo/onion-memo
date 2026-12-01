@@ -8,6 +8,7 @@ import { getGeminiKey, setGeminiKey } from './lib/gemini';
 import { AccountPanel } from './components/AccountPanel';
 import { localDailyReminder } from './lib/reminders';
 import { Mascot } from './components/Bits';
+import { Celebrate, type CelebrateKind } from './components/Celebrate';
 import { Calendar } from './components/Calendar';
 import { ConfirmModal, EmptyState, MemoryBox, Toast, type ToastData } from './components/Extras';
 import { AlertStrip, Composer, TaskCard } from './components/Home';
@@ -24,6 +25,8 @@ const isWide = () => typeof matchMedia !== 'undefined' && matchMedia('(min-width
 export default function App() {
   const account = useAccount();
   const booted = useRef(false);
+  const [cel, setCel] = useState<{ kind: CelebrateKind; id: number } | null>(null);
+  const endCel = useCallback(() => setCel(null), []);
   const uid = account.user?.uid ?? null;
   const [toast, setToast] = useState<ToastData | null>(null);
   const showToast = useCallback((kind: ToastData['kind'], txt: string, action?: ToastData['action']) => setToast({ id: Date.now(), kind, text: txt, action }), []);
@@ -113,13 +116,13 @@ export default function App() {
   };
   const saveReview = (d: TaskDraft) => {
     const t = add(d); setReview(null); setText(''); setNewId(t.id); setDay(null); setUrgentOnly(false);
-    showToast('success', 'บันทึกงานแล้ว');
+    setCel({ kind: 'saved', id: Date.now() });
   };
   const markDone = (t: Task) => {
     setLeaving(t.id); setEditing(null);
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {
-      complete(t.id); setLeaving(null);
+      complete(t.id); setLeaving(null); setCel({ kind: 'done', id: Date.now() });
       showToast('done', 'เสร็จแล้ว · ย้ายไป Memory Box', { label: 'เลิกทำ', run: () => restore(t.id) });
     }, reduce ? 0 : 220);
   };
@@ -206,6 +209,7 @@ export default function App() {
         )}
       </main>
 
+      {cel && <Celebrate key={cel.id} kind={cel.kind} onEnd={endCel} />}
       <Toast toast={toast} onClose={closeToast} />
 
       {review && (
