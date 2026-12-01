@@ -37,12 +37,11 @@ export function Composer({ value, onChange, onSplit, onAdd, inputRef, busy }: {
   }, [value, inputRef]);
   const empty = value.trim() === '';
   return (
-    // Tapping anywhere in the box (padding, gaps, greyed-out buttons) puts the cursor in the text field.
-    <section className={`surface composer ${focus || !empty ? 'typing' : ''}`} aria-label="เพิ่มงานใหม่"
-      onClick={(e) => { if (!(e.target as HTMLElement).closest('button:not(:disabled), textarea')) inputRef.current?.focus(); }}>
-      <label htmlFor="composer" className="sr-only">พิมพ์งานใหม่</label>
+    // The whole box is a <label> for the text field: a tap anywhere (padding, gaps, greyed-out buttons)
+    // focuses it natively, which also opens the keyboard on iOS/Android.
+    <label htmlFor="composer" className={`surface composer ${focus || !empty ? 'typing' : ''}`}>
       <textarea id="composer" ref={inputRef} rows={1} value={value} onChange={(e) => onChange(e.target.value)}
-        onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+        aria-label="พิมพ์งานใหม่" onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !empty && !busy) onSplit(); }}
         placeholder="พิมพ์รายละเอียดงานตรงนี้นะ" />
       <div className="row">
@@ -51,7 +50,7 @@ export function Composer({ value, onChange, onSplit, onAdd, inputRef, busy }: {
         </button>
         <button className="btn p sm" onClick={onAdd} disabled={empty || busy}>+ เพิ่ม</button>
       </div>
-    </section>
+    </label>
   );
 }
 
