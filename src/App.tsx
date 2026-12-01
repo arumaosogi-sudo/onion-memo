@@ -23,6 +23,7 @@ const isWide = () => typeof matchMedia !== 'undefined' && matchMedia('(min-width
 
 export default function App() {
   const account = useAccount();
+  const booted = useRef(false);
   const uid = account.user?.uid ?? null;
   const [toast, setToast] = useState<ToastData | null>(null);
   const showToast = useCallback((kind: ToastData['kind'], txt: string, action?: ToastData['action']) => setToast({ id: Date.now(), kind, text: txt, action }), []);
@@ -124,6 +125,20 @@ export default function App() {
   };
 
   const hasAny = tasks.length > 0;
+
+  // First open for a signed-in user: show a short loading screen until the account and its tasks are ready,
+  // instead of flashing the signed-out empty state.
+  if (!booted.current && (account.checking || loading)) {
+    return (
+      <div className="boot" role="status" aria-live="polite">
+        <Mascot size={88} />
+        <p className="boot-name">Onion Memo</p>
+        <p className="t-sm">{account.user ? `กำลังโหลดงานของ ${account.user.name}…` : 'กำลังโหลดข้อมูลบัญชี…'}</p>
+        <span className="boot-dots" aria-hidden="true"><i /><i /><i /></span>
+      </div>
+    );
+  }
+  booted.current = true;
 
   return (
     <div className="app">

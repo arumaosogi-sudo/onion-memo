@@ -2,7 +2,7 @@
 :root {
   --bg-base: #F9E4FF; --surface-card: #FFFFFF; --surface-sunk: #FDF6FF; --border-subtle: #E3D0EE;
   --text-primary: #2D2A32; --text-secondary: #4A4458; --text-on-brand: #FFFFFF;
-  --brand-primary: #6B5BA8; --brand-soft: #EEE8FA; --brand-line: #D6CCF2;
+  --brand-primary: #6B5BA8; --brand-soft: #EEE8FA; --brand-line: #D6CCF2; --composer-border: #A996CF;
   --overdue-ink: #C9485B; --urgent-bg: #FFB3BA; --urgent-ink: #D9534F;
   --soon-bg: #FFDFBA; --soon-ink: #C77A1E; --ok-bg: #BAFFC9; --ok-ink: #2E9E5B;
   --none-bg: #E2E8F0; --none-ink: #64748B; --warn-bg: #FFF6EA; --warn-text: #8A5212;
@@ -18,7 +18,7 @@
   :root {
     --bg-base: #1E1B24; --surface-card: #2A2633; --surface-sunk: #24202C; --border-subtle: #3D3748;
     --text-primary: #F3EEF8; --text-secondary: #C9C1D6; --text-on-brand: #1E1B24;
-    --brand-primary: #A897E6; --brand-soft: #3A3252; --brand-line: #4D4466;
+    --brand-primary: #A897E6; --brand-soft: #3A3252; --brand-line: #4D4466; --composer-border: #74679A;
     --overdue-ink: #E36A7C; --urgent-bg: #5A2A33; --urgent-ink: #FF8A8A;
     --soon-bg: #4D3A22; --soon-ink: #F0A64A; --ok-bg: #1F4A33; --ok-ink: #5FD08E;
     --none-bg: #343B47; --none-ink: #A3B1C6; --warn-bg: #3A2E1E; --warn-text: #F0C080;
@@ -134,6 +134,7 @@ button { cursor: pointer; background: none; border: 0; }
 
 /* ---------- composer ---------- */
 .composer { padding: 12px; display: flex; flex-direction: column; gap: 10px; transition: box-shadow .2s ease, border-color .2s ease; }
+.composer { border: 2px solid var(--composer-border); padding: 11px; }
 .composer.typing { border: 2px solid var(--brand-primary); box-shadow: 0 0 0 4px var(--brand-soft); padding: 11px; }
 .composer textarea { border: 0; outline: 0; resize: none; background: transparent; padding: 4px; line-height: 1.6; min-height: 30px; overflow-y: auto; }
 .composer textarea::placeholder { color: var(--text-secondary); }
@@ -271,3 +272,13 @@ a { color: var(--brand-primary); text-underline-offset: 3px; }
 .setting-row.notify { cursor: default; }
 .setting-row .row-title { display: block; font-weight: 600; font-size: 15px; }
 .setting-row .bell { font-size: 20px; }
+
+/* ---------- boot / loading screen ---------- */
+.boot { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: var(--bg-base); color: var(--text-secondary); text-align: center; padding: 24px; animation: fade .2s ease; }
+.boot .boot-name { font-family: var(--font-display); font-size: 24px; color: var(--text-primary); margin-top: 8px; }
+.boot-dots { display: flex; gap: 6px; margin-top: 10px; }
+.boot-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--brand-primary); animation: bob 1s ease-in-out infinite; }
+.boot-dots i:nth-child(2) { animation-delay: .15s; } .boot-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes bob { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .boot-dots i { animation: none; opacity: .6; } }

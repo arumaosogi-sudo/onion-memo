@@ -42,7 +42,7 @@ export function Composer({ value, onChange, onSplit, onAdd, inputRef, busy }: {
       <textarea id="composer" ref={inputRef} rows={1} value={value} onChange={(e) => onChange(e.target.value)}
         onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !empty && !busy) onSplit(); }}
-        placeholder='พิมพ์งาน เช่น "project seminar ทำกับเพื่อน ผมทำหน้าบ้านกับหลังบ้าน ส่ง 30 เดือนนี้"' />
+        placeholder="พิมพ์รายละเอียดงานตรงนี้นะ" />
       <div className="row">
         <button className="btn s sm grow" onClick={onSplit} disabled={empty || busy} aria-busy={busy}>
           <IconSpark width={16} height={16} className={busy ? 'spin' : undefined} />{busy ? 'AI กำลังอ่าน…' : 'ให้ AI ช่วยแยก'}

@@ -12,18 +12,32 @@ export const loadCloud = () => (modPromise ??= import('./cloud').then((m) => (lo
 export const prefetchCloud = () => { if (cloudEnabled) void loadCloud(); };
 
 const HINT = 'stt.signedIn'; // lets us load Firebase eagerly only for people who use an account
+const PROFILE = 'stt.profile'; // last signed-in profile, shown instantly while Firebase boots
+const hinted = () => { try { return cloudEnabled && localStorage.getItem(HINT) === '1'; } catch { return false; } };
+// Start downloading Firebase as soon as the app script runs (before React mounts) for signed-in users.
+if (hinted()) void loadCloud();
+
+function cachedProfile(): CloudUser | null {
+  try { const raw = localStorage.getItem(PROFILE); return raw ? (JSON.parse(raw) as CloudUser) : null; } catch { return null; }
+}
+function rememberProfile(u: CloudUser | null) {
+  try { if (u) localStorage.setItem(PROFILE, JSON.stringify(u)); else localStorage.removeItem(PROFILE); } catch { /* ignore */ }
+}
 
 export function useAccount() {
-  const [user, setUser] = useState<CloudUser | null>(null);
+  const [user, setUser] = useState<CloudUser | null>(() => (hinted() ? cachedProfile() : null));
   const [cloud, setCloud] = useState<CloudModule | null>(null);
-  const [checking, setChecking] = useState(() => cloudEnabled && localStorage.getItem(HINT) === '1');
+  const [checking, setChecking] = useState(hinted);
 
   useEffect(() => {
-    if (!cloudEnabled || localStorage.getItem(HINT) !== '1') return;
+    if (!hinted()) return;
     let off = () => {};
     loadCloud().then((m) => {
       setCloud(m);
-      off = m.watchAuth((u) => { setUser(u); setChecking(false); if (!u) localStorage.removeItem(HINT); });
+      off = m.watchAuth((u) => {
+        setUser(u); rememberProfile(u); setChecking(false);
+        if (!u) localStorage.removeItem(HINT);
+      });
     }).catch(() => setChecking(false));
     return () => off();
   }, []);
@@ -40,13 +54,14 @@ export function useAccount() {
     }
     setCloud(m);
     return new Promise<void>((resolve) => {
-      const off = m.watchAuth((u) => { if (u) { setUser(u); off(); resolve(); } });
+      const off = m.watchAuth((u) => { if (u) { setUser(u); rememberProfile(u); off(); resolve(); } });
     });
   }, []);
 
   const signOut = useCallback(async () => {
     if (cloud) await cloud.signOutUser();
     localStorage.removeItem(HINT);
+    rememberProfile(null);
     setUser(null);
     // The Firestore instance was terminated to wipe its offline cache; start fresh.
     location.reload();
