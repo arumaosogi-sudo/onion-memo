@@ -137,6 +137,8 @@ button { cursor: pointer; background: none; border: 0; }
 .composer { border: 2px solid var(--composer-border); padding: 11px; }
 .composer.typing { border: 2px solid var(--brand-primary); box-shadow: 0 0 0 4px var(--brand-soft); padding: 11px; }
 .composer textarea { border: 0; outline: 0; resize: none; background: transparent; padding: 4px; line-height: 1.6; min-height: 30px; overflow-y: auto; }
+.composer { cursor: text; }
+.composer button:disabled { pointer-events: none; } /* let taps on greyed-out buttons reach the box */
 .composer textarea::placeholder { color: var(--text-secondary); }
 
 /* ---------- calendar ---------- */

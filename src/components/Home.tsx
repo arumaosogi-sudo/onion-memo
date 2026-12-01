@@ -37,7 +37,9 @@ export function Composer({ value, onChange, onSplit, onAdd, inputRef, busy }: {
   }, [value, inputRef]);
   const empty = value.trim() === '';
   return (
-    <section className={`surface composer ${focus || !empty ? 'typing' : ''}`} aria-label="เพิ่มงานใหม่">
+    // Tapping anywhere in the box (padding, gaps, greyed-out buttons) puts the cursor in the text field.
+    <section className={`surface composer ${focus || !empty ? 'typing' : ''}`} aria-label="เพิ่มงานใหม่"
+      onClick={(e) => { if (!(e.target as HTMLElement).closest('button:not(:disabled), textarea')) inputRef.current?.focus(); }}>
       <label htmlFor="composer" className="sr-only">พิมพ์งานใหม่</label>
       <textarea id="composer" ref={inputRef} rows={1} value={value} onChange={(e) => onChange(e.target.value)}
         onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
