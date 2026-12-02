@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { URGENCY_ORDER, formatThaiDate, fromISODate, greeting, urgencyOf, type Urgency } from './lib/date';
+import { formatThaiDate, fromISODate, greeting, urgencyOf, type Urgency } from './lib/date';
 import { parseTask } from './lib/parse';
 import { aiParse } from './lib/ai';
 import { useTasks, type Task } from './lib/store';
@@ -52,13 +52,17 @@ export default function App() {
   const [starOnly, setStarOnly] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
-  // Gemini key follows the account: pull it on sign-in if this device has none, or push this device's key up.
+  // Gemini key follows the account: pull it if this device has none, push this device's key if the account
+  // never had one, and drop it here if it was deleted on another device (before, that device pushed it back up).
   useEffect(() => {
     if (!account.cloud || !uid) return;
     const cloud = account.cloud;
     cloud.getCloudGeminiKey(uid).then((k) => {
-      if (k && !getGeminiKey()) setGeminiKey(k);
-      else if (!k && getGeminiKey()) void cloud.setCloudGeminiKey(uid, getGeminiKey());
+      const mine = getGeminiKey();
+      if (k === null) { if (mine) void cloud.setCloudGeminiKey(uid, mine); }
+      // shortcut: a key typed while signed out is also dropped if the account's key was deleted; add a timestamp if that bites.
+      else if (k === '') { if (mine) setGeminiKey(''); }
+      else if (!mine) setGeminiKey(k);
     }).catch(() => {});
   }, [account.cloud, uid]);
 
@@ -72,8 +76,16 @@ export default function App() {
     return () => off();
   }, [account.cloud, uid]);
 
-  // Keep "today" fresh (crossing midnight changes every badge).
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
+  // Keep "today" fresh (crossing midnight changes every badge, the hour changes the greeting).
+  // Only re-render when the hour changes, and check at once when the app returns to the foreground
+  // (phones throttle timers in the background, so badges stayed on yesterday for a while).
+  useEffect(() => {
+    const hourKey = (d: Date) => `${d.toDateString()} ${d.getHours()}`;
+    const tick = () => setNow((n) => { const d = new Date(); return hourKey(d) === hourKey(n) ? n : d; });
+    const t = setInterval(tick, 60_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
+  }, []);
   useEffect(() => { const f = () => setView(viewFromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => { if (!storageOk) showToast('error', 'บันทึกลงเครื่องไม่ได้ ข้อมูลอาจหายเมื่อปิดหน้า'); }, [storageOk]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!newId) return; const t = setTimeout(() => setNewId(null), 2200); return () => clearTimeout(t); }, [newId]);
@@ -98,8 +110,8 @@ export default function App() {
       // A just-added task stays on top for a moment so the user sees it, then sorts by urgency.
       if (a.id === newId) return -1; if (b.id === newId) return 1;
       if (!!a.starred !== !!b.starred) return a.starred ? -1 : 1; // starred (important) first
-      const d = URGENCY_ORDER[urgencyOf(a.due, now).level] - URGENCY_ORDER[urgencyOf(b.due, now).level];
-      return d || (a.due ?? '9').localeCompare(b.due ?? '9') || a.createdAt - b.createdAt;
+      // Urgency only rises as the due date nears, so due-date order is urgency order (no date last).
+      return (a.due ?? '9').localeCompare(b.due ?? '9') || a.createdAt - b.createdAt;
     });
   }, [open, urgentOnly, day, starOnly, now, newId]);
 
@@ -120,6 +132,7 @@ export default function App() {
     setCel({ kind: 'saved', id: Date.now() });
   };
   const markDone = (t: Task) => {
+    if (leaving === t.id) return; // double tap: one completion, one toast
     setLeaving(t.id); setEditing(null);
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {

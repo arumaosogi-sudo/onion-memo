@@ -97,24 +97,25 @@ export function useTasks({ cloud, uid }: SyncInfo, onEvent?: (e: { kind: 'migrat
   // Account mode: move device tasks into the account once, then live-subscribe.
   useEffect(() => {
     if (!cloud || !uid) { setRemote(null); return; }
-    let off = () => {};
     let cancelled = false;
-    (async () => {
-      const pending = load().filter((t) => !isExpired(t));
-      if (pending.length) {
-        try {
-          await cloud.importTasks(uid, pending);
-          setLocal([]);
-          onEvent?.({ kind: 'migrated', count: pending.length });
-        } catch { onEvent?.({ kind: 'sync-error' }); }
-      }
-      if (cancelled) return;
-      off = cloud.subscribeTasks(uid, (list) => {
-        const expired = list.filter(isExpired).map((t) => t.id);
-        if (expired.length) void cloud.removeAll(uid, expired);
-        setRemote(list.filter((t) => !isExpired(t)).map((t) => ({ ...t, starred: !!t.starred })));
-      }, () => onEvent?.({ kind: 'sync-error' }));
-    })();
+    // Subscribe first: the import below waits for the server (forever while offline), and it used to
+    // block the subscription, leaving the app on the loading screen. Local writes show in the snapshot right away.
+    const off = cloud.subscribeTasks(uid, (list) => {
+      const expired = list.filter(isExpired).map((t) => t.id);
+      if (expired.length) void cloud.removeAll(uid, expired);
+      setRemote(list.filter((t) => !isExpired(t)).map((t) => ({ ...t, starred: !!t.starred })));
+    }, () => {
+      setRemote((r) => r ?? []); // a dead listener must not leave the loading screen up
+      onEvent?.({ kind: 'sync-error' });
+    });
+    const pending = load().filter((t) => !isExpired(t));
+    if (pending.length) {
+      cloud.importTasks(uid, pending).then(() => {
+        if (cancelled) return;
+        setLocal([]);
+        onEvent?.({ kind: 'migrated', count: pending.length });
+      }).catch(() => { if (!cancelled) onEvent?.({ kind: 'sync-error' }); });
+    }
     return () => { cancelled = true; off(); };
   }, [cloud, uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
