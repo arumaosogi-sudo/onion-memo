@@ -26,7 +26,8 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
         ? 'ยกเลิกการเข้าสู่ระบบ'
         : code === 'auth/popup-blocked' ? 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ แตะปุ่มอีกครั้ง หรืออนุญาตป๊อปอัปสำหรับเว็บนี้'
         : code === 'auth/network-request-failed' ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'
-        : code === 'auth/unauthorized-domain' ? 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase' : `เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง${code ? ` (${code})` : ''}`);
+        : code === 'auth/unauthorized-domain' ? 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase'
+        : code === 'auth/no-web-client-id' ? 'แอปยังไม่ได้ตั้งค่าการเข้าสู่ระบบ Google' : `เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง${code ? ` (${code})` : ''}`);
     } finally { setBusy(false); }
   };
 

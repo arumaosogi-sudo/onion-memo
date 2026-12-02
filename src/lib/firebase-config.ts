@@ -10,3 +10,7 @@ export const firebaseConfig: FirebaseOptions | null = {
   messagingSenderId: '736297519543',
   appId: '1:736297519543:web:e9bed70bfd60d1780c4032',
 };
+
+/** Native app sign-in (Android/iOS): the *Web* OAuth client ID of the Firebase project
+ *  (Firebase Console → Authentication → Google → Web SDK configuration). Public, like the config above. */
+export const googleWebClientId = '';

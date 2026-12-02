@@ -129,7 +129,10 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 - ต้องมี Android Studio (มี SDK + JDK ในตัว)
 - แก้โค้ดเว็บแล้ว: `npm run android:sync` (build + คัดลอก `dist/` เข้า `android/`) แล้วเปิด `android/` ใน Android Studio กด Run
 - build APK จาก command line: ตั้ง `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr` แล้ว `cd android && gradlew assembleDebug`
-- ยังไม่ทำงานในแอป: ล็อกอิน Google (popup ใช้ใน WebView ไม่ได้ → ต้องใช้ปลั๊กอิน native), push แจ้งเตือน (service worker ใช้ไม่ได้ → FCM native), ไอคอนแอปยังเป็นของ Capacitor
+- ล็อกอิน Google ในแอป: ปลั๊กอิน `@capgo/capacitor-social-login` ขอ idToken แบบ native → `signInWithCredential` ของ Firebase (`src/lib/cloud.ts`) เว็บยังใช้ popup เหมือนเดิม
+  - ต้องตั้งค่าใน Firebase Console (บัญชีเจ้าของโปรเจกต์): Project settings → Add app → Android, package `com.onionmemo.app`, ใส่ SHA-1 ของ keystore ที่เซ็นแอป (debug ของแต่ละเครื่อง: `keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android`; ตอนขึ้น Play ต้องเพิ่ม SHA-1 ของ Play App Signing ด้วย)
+  - ใส่ **Web client ID** (Authentication → Sign-in method → Google → Web SDK configuration) ที่ `googleWebClientId` ใน `src/lib/firebase-config.ts`
+- ยังไม่ทำงานในแอป: push แจ้งเตือน (service worker ใช้ไม่ได้ → FCM native), ไอคอนแอปยังเป็นของ Capacitor
 - โหมดไม่ล็อกอิน (เก็บในเครื่อง) และ AI ช่วยแยกใช้ได้ตามปกติ
 
 ---
