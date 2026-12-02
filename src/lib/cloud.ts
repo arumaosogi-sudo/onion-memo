@@ -66,9 +66,10 @@ export async function removeAll(uid: string, ids: string[]): Promise<void> {
 }
 
 const settingsRef = (uid: string) => doc(db, 'users', uid, 'private', 'settings');
-export async function getCloudGeminiKey(uid: string): Promise<string> {
-  const s = await getDoc(settingsRef(uid));
-  return (s.data()?.geminiKey as string | undefined) ?? '';
+/** null = never set in the account; '' = removed on purpose (other devices drop theirs too). */
+export async function getCloudGeminiKey(uid: string): Promise<string | null> {
+  const k = (await getDoc(settingsRef(uid))).data()?.geminiKey;
+  return typeof k === 'string' ? k : null;
 }
 export const setCloudGeminiKey = (uid: string, key: string) => setDoc(settingsRef(uid), { geminiKey: key }, { merge: true });
 
