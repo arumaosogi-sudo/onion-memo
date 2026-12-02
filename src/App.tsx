@@ -81,7 +81,8 @@ export default function App() {
   const go = (v: View) => { location.hash = v === 'memory' ? 'memory' : ''; setView(v); };
   const closeToast = useCallback(() => setToast(null), []);
 
-  const open = tasks.filter((t) => t.doneAt === null);
+  const open = useMemo(() => tasks.filter((t) => t.doneAt === null), [tasks]);
+  const starCount = useMemo(() => open.filter((t) => t.starred).length, [open]);
   const counts = useMemo(() => {
     const c: Record<Urgency, number> = { overdue: 0, today: 0, urgent: 0, soon: 0, ok: 0, none: 0 };
     for (const t of open) c[urgencyOf(t.due, now).level]++;
@@ -184,7 +185,7 @@ export default function App() {
                   <h2 id="list-h" className="h-sec">{day ? `งานวัน${formatThaiDate(fromISODate(day))}` : starOnly ? 'งานสำคัญ' : urgentOnly ? 'งานด่วน' : 'งานของฉัน'}</h2>
                   <span className="row">
                     <button className={`chip-btn ${starOnly ? 'on' : ''}`} aria-pressed={starOnly} onClick={() => setStarOnly((v) => !v)}>
-                      <IconStar filled={starOnly} width={16} height={16} />สำคัญ {open.filter((t) => t.starred).length || ''}
+                      <IconStar filled={starOnly} width={16} height={16} />สำคัญ {starCount || ''}
                     </button>
                     {(day || urgentOnly || starOnly) ? <button className="link" onClick={() => { setDay(null); setUrgentOnly(false); setStarOnly(false); }}>ดูทั้งหมด</button> : <span className="t-xs">{open.length} งาน</span>}
                   </span>
