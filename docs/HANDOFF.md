@@ -123,6 +123,17 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 
 ---
 
+## 4.1 แอป Android (Capacitor) — กำลังทำ
+
+- ห่อเว็บเดิมด้วย Capacitor: `capacitor.config.ts` (appId `com.onionmemo.app` เปลี่ยนไม่ได้หลังขึ้น Play Store), โปรเจกต์ native อยู่ใน `android/`
+- ต้องมี Android Studio (มี SDK + JDK ในตัว)
+- แก้โค้ดเว็บแล้ว: `npm run android:sync` (build + คัดลอก `dist/` เข้า `android/`) แล้วเปิด `android/` ใน Android Studio กด Run
+- build APK จาก command line: ตั้ง `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr` แล้ว `cd android && gradlew assembleDebug`
+- ยังไม่ทำงานในแอป: ล็อกอิน Google (popup ใช้ใน WebView ไม่ได้ → ต้องใช้ปลั๊กอิน native), push แจ้งเตือน (service worker ใช้ไม่ได้ → FCM native), ไอคอนแอปยังเป็นของ Capacitor
+- โหมดไม่ล็อกอิน (เก็บในเครื่อง) และ AI ช่วยแยกใช้ได้ตามปกติ
+
+---
+
 ## 5. ดีไซน์ (Figma)
 
 - ไฟล์ Figma ข้างบน มีเฟรมมือถือ/320px/แท็บเล็ต/เดสก์ท็อป, Memory Box, Review Board (รวม iPad), dark mode, flow เพิ่มงาน/เสร็จงาน (Section 06), prototype กดเล่นได้
