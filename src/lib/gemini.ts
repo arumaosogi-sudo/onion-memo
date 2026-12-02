@@ -1,6 +1,6 @@
 // Gemini call made directly from the browser. The API key is entered by the user in
-// "ตั้งค่า AI" and stored only in this browser's localStorage — it is never in the code,
-// the repo, or the GitHub Pages bundle.
+// "ตั้งค่า AI" and stored in this browser's localStorage (and, when signed in, in the owner-only
+// Firestore doc users/{uid}/private/settings). It is never in the code, the repo, or the bundle.
 
 const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 // Fast, current models first (checked against ListModels on 2026-11-19).

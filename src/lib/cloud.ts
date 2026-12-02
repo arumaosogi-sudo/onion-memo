@@ -47,7 +47,6 @@ export function subscribeTasks(uid: string, cb: (tasks: Task[]) => void, onError
 }
 
 export const putTask = (uid: string, t: Task) => setDoc(doc(db, 'users', uid, 'tasks', t.id), clean(t));
-export const removeTask = (uid: string, id: string) => deleteDoc(doc(db, 'users', uid, 'tasks', id));
 
 /** Upload device-only tasks into the account (first sign-in on this device). */
 export async function importTasks(uid: string, list: Task[]): Promise<void> {

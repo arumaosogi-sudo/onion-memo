@@ -22,13 +22,14 @@ export function reminderText(list: Task[], now = new Date()): string {
 export async function localDailyReminder(tasks: Task[], now = new Date()): Promise<void> {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const today = toISODate(now);
-  if (localStorage.getItem(LOCAL_KEY) === today) return;
+  try { if (localStorage.getItem(LOCAL_KEY) === today) return; } catch { return; }
   const list = dueSoon(tasks, now);
   if (!list.length) return;
   const reg = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL);
   if (!reg) return;
   await reg.showNotification(`งานใกล้ส่ง ${list.length} งาน`, {
-    body: reminderText(list, now), icon: `${import.meta.env.BASE_URL}icon-192.png`, tag: 'onion-memo-due',
+    // Same tag as the 08:00 push (scripts/notify.mjs) so opening the app replaces it instead of stacking a second one.
+    body: reminderText(list, now), icon: `${import.meta.env.BASE_URL}icon-192.png`, tag: `due-${today}`,
   });
-  localStorage.setItem(LOCAL_KEY, today);
+  try { localStorage.setItem(LOCAL_KEY, today); } catch { /* storage blocked */ }
 }

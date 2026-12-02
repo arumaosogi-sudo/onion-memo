@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CloudModule } from './account';
 import { daysBetween, startOfDay } from './date';
 
@@ -120,6 +120,10 @@ export function useTasks({ cloud, uid }: SyncInfo, onEvent?: (e: { kind: 'migrat
 
   const tasks = online ? remote ?? [] : local;
   const loading = online && remote === null;
+  // Actions can run later than the render that created them (done animation timeout, undo toast),
+  // so they read the latest list instead of a stale closure that could overwrite newer edits.
+  const latest = useRef(tasks);
+  latest.current = tasks;
 
   const save = useCallback((task: Task) => {
     if (cloud && uid) {
@@ -130,7 +134,7 @@ export function useTasks({ cloud, uid }: SyncInfo, onEvent?: (e: { kind: 'migrat
     }
   }, [cloud, uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const find = (id: string) => tasks.find((t) => t.id === id);
+  const find = (id: string) => latest.current.find((t) => t.id === id);
   const add = (t: Pick<Task, 'title' | 'detail' | 'due'> & { starred?: boolean }) => {
     const task: Task = { starred: false, ...t, id: uid_(), createdAt: Date.now(), doneAt: null };
     save(task);
@@ -142,7 +146,7 @@ export function useTasks({ cloud, uid }: SyncInfo, onEvent?: (e: { kind: 'migrat
   const toggleStar = (id: string) => { const t = find(id); if (t) save({ ...t, starred: !t.starred }); };
   const clearAll = () => {
     if (cloud && uid) {
-      const ids = tasks.map((t) => t.id);
+      const ids = latest.current.map((t) => t.id);
       setRemote([]);
       cloud.removeAll(uid, ids).catch(() => onEvent?.({ kind: 'sync-error' }));
     } else setLocal([]);

@@ -40,7 +40,7 @@ export function Composer({ value, onChange, onSplit, onAdd, inputRef, busy }: {
     // The whole box is a <label> for the text field: a tap anywhere (padding, gaps, greyed-out buttons)
     // focuses it natively, which also opens the keyboard on iOS/Android.
     <label htmlFor="composer" className={`surface composer ${focus || !empty ? 'typing' : ''}`}>
-      <textarea id="composer" ref={inputRef} rows={1} value={value} onChange={(e) => onChange(e.target.value)}
+      <textarea id="composer" ref={inputRef} rows={1} value={value} readOnly={busy} onChange={(e) => onChange(e.target.value)}
         aria-label="พิมพ์งานใหม่" onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !empty && !busy) onSplit(); }}
         placeholder="พิมพ์รายละเอียดงานตรงนี้นะ" />

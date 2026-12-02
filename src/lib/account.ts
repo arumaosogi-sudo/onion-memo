@@ -14,6 +14,7 @@ export const prefetchCloud = () => { if (cloudEnabled) void loadCloud(); };
 const HINT = 'stt.signedIn'; // lets us load Firebase eagerly only for people who use an account
 const PROFILE = 'stt.profile'; // last signed-in profile, shown instantly while Firebase boots
 const hinted = () => { try { return cloudEnabled && localStorage.getItem(HINT) === '1'; } catch { return false; } };
+const setHint = (on: boolean) => { try { if (on) localStorage.setItem(HINT, '1'); else localStorage.removeItem(HINT); } catch { /* storage blocked */ } };
 // Start downloading Firebase as soon as the app script runs (before React mounts) for signed-in users.
 if (hinted()) void loadCloud();
 
@@ -36,7 +37,7 @@ export function useAccount() {
       setCloud(m);
       off = m.watchAuth((u) => {
         setUser(u); rememberProfile(u); setChecking(false);
-        if (!u) localStorage.removeItem(HINT);
+        if (!u) setHint(false);
       });
     }).catch(() => setChecking(false));
     return () => off();
@@ -45,11 +46,11 @@ export function useAccount() {
   const signIn = useCallback(async () => {
     // Use the already-loaded module synchronously so the popup is opened in the same tap.
     const m = loaded ?? (await loadCloud());
-    localStorage.setItem(HINT, '1');
+    setHint(true);
     try {
       await m.signInGoogle();
     } catch (e) {
-      localStorage.removeItem(HINT);
+      setHint(false);
       throw e;
     }
     setCloud(m);
@@ -60,7 +61,7 @@ export function useAccount() {
 
   const signOut = useCallback(async () => {
     if (cloud) await cloud.signOutUser();
-    localStorage.removeItem(HINT);
+    setHint(false);
     rememberProfile(null);
     setUser(null);
     // The Firestore instance was terminated to wipe its offline cache; start fresh.
