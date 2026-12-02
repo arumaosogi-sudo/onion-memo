@@ -3,7 +3,7 @@ import { getGeminiKey, setGeminiKey, testGeminiKey } from '../lib/gemini';
 import { IconSpark, IconWarn } from './Icons';
 import { Modal } from './Modal';
 
-/** Lets the user paste their own Gemini API key; it is stored only in this browser. */
+/** Lets the user paste their own Gemini API key (this browser + the signed-in account). */
 export function AiSettings({ onClose, onSaved }: { onClose: () => void; onSaved: (msg: string) => void }) {
   const ids = { h: useId(), k: useId(), hint: useId() };
   const saved = getGeminiKey();
@@ -43,8 +43,8 @@ export function AiSettings({ onClose, onSaved }: { onClose: () => void; onSaved:
           </div>
           {state === 'bad' && <span className="hint warn"><IconWarn width={16} height={16} />key นี้ใช้ไม่ได้ ตรวจว่าคัดลอกครบ หรือสร้าง key ใหม่</span>}
           <p id={ids.hint} className="t-xs">
-            key เก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ถูกส่งไปที่อื่นนอกจาก Google
-            ถ้าใช้หลายเครื่อง ต้องใส่ทีละเครื่อง สร้าง key ได้ที่{' '}
+            key เก็บในเบราว์เซอร์นี้ และถ้าเข้าสู่ระบบไว้ จะเก็บในบัญชีของคุณด้วย (เครื่องอื่นที่เข้าบัญชีเดียวกันใช้ได้เลย)
+            ไม่ถูกส่งไปที่อื่นนอกจาก Google สร้าง key ได้ที่{' '}
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a>
           </p>
         </div>
