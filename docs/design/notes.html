@@ -1,0 +1,38 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:transparent;font-family:Prompt,sans-serif;color:#2D2A32}
+.page{width:1440px;background:#FFFFFF;border:1px solid #E3D0EE;border-radius:24px;padding:48px;display:flex;flex-direction:column;gap:28px}
+h1{font-family:Itim;font-weight:400;font-size:30px;line-height:1.3}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.card{background:#FDF6FF;border:1px solid #E3D0EE;border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:10px}
+h2{font-family:Itim;font-weight:400;font-size:20px;line-height:1.3;color:#6B5BA8}
+p{font-size:16px;line-height:1.6}
+.s{font-size:14px;line-height:1.5;color:#4A4458}
+</style></head><body>
+<div class="page">
+<h1>07 Notes · การตัดสินใจ และสิ่งที่ยังต้องทดสอบ</h1>
+<div class="grid">
+<div class="card"><h2>การตัดสินใจหลัก</h2>
+<p>1. พื้นหลังใช้ชมพูลาเวนเดอร์ #F9E4FF ตาม draft แทนครีม การ์ดขาวต้องมีขอบ border/subtle 1px เสมอ</p>
+<p>2. มือถือเรียง: คำทักทาย + mascot → AlertStrip → ปฏิทินสัปดาห์ → ช่องพิมพ์ → งานของฉัน</p>
+<p>3. แท็บเล็ต/เดสก์ท็อป: ปฏิทินเดือนขวาบน, Alert + ช่องพิมพ์ + รายการงานซ้าย</p>
+<p>4. Review Board เป็น Modal กลางจอ เด้งหลังพิมพ์งาน แก้หัวข้อ/รายละเอียด/วันส่งได้ก่อนบันทึก</p>
+<p>5. วันที่กำกวม (เช่น "จันทร์หน้า") แสดงคำที่อ่านมา + ทางเลือกวันอื่น; แปลงไม่ได้ = "ยังไม่ระบุวัน" ไม่เดาเงียบ</p></div>
+<div class="card"><h2>กติกาวันและสถานะ</h2>
+<p>นับวันเหลือจาก "วันที่ปัจจุบันของเครื่อง" ตัดเวลาที่เที่ยงคืนตามเวลาท้องถิ่น</p>
+<p>เลยกำหนด &lt; 0 · วันนี้ = 0 · ด่วนมาก 1–3 · ต้องเริ่มทำ 4–5 · ยังมีเวลา ≥ 6 · ไม่มีกำหนด</p>
+<p>สถานะสื่อด้วย ข้อความ + ไอคอนต่างรูปทรง + สี เสมอ (WCAG 1.4.1) จุดบนปฏิทิน: สี่เหลี่ยม / วงทึบ / สามเหลี่ยม / วงโปร่ง</p>
+<p>Memory Box เก็บ 30 วันนับจากวันที่กดเสร็จ เหลือ ≤ 3 วันเน้นด้วยข้อความ + ไอคอน</p></div>
+<div class="card"><h2>Breakpoint และ Motion</h2>
+<p>Mobile-first: 320–480 มือถือ, 481–767 ใช้เลย์เอาต์มือถือขยาย (สเปกเดิมมีช่องว่างตรงนี้), 768–1279 แท็บเล็ต, ≥ 1280 เดสก์ท็อป</p>
+<p>Animation 150–250ms: การ์ดเลื่อนออกตอนเสร็จงาน, Modal fade+scale 0.98→1, ปุ่ม pressed scale 0.97</p>
+<p>prefers-reduced-motion: ตัด slide/scale เหลือ fade สั้น ≤ 100ms</p>
+<p>Toast "เลิกทำ" อยู่ 8–10 วินาทีหรือจนปิด อยู่เหนือแถบนำทางล่าง ไม่ทับ Alert/Composer</p></div>
+<div class="card"><h2>ยังไม่ได้ทดสอบ / ข้อจำกัด</h2>
+<p>• Prompt เทียบ Noto Sans Thai / IBM Plex Sans Thai ที่ 12–14px (วรรณยุกต์ซ้อน)</p>
+<p>• Focus ring และ hover บนทุก component (มีเฉพาะตัวอย่างใน Button)</p>
+<p>• Dark mode ยังไม่ได้ออกแบบ · เฟรม 320px ยังไม่ได้วาด</p>
+<p>• ทดสอบกับผู้ใช้จริงบนมือถือ: การอ่าน "จันทร์หน้า", ขนาดปุ่ม "เสร็จงานแล้ว", ความเข้าใจ Memory Box</p>
+<p class="s">ไฟล์เป็นแพลน Starter (สูงสุด 3 หน้า) จึงใช้ Section 00–07 ในหน้าเดียวแทนการแยกหน้า</p></div>
+</div></div></body></html>
