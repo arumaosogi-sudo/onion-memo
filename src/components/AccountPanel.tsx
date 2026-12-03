@@ -28,8 +28,7 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
         : code === 'auth/popup-blocked' ? 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ แตะปุ่มอีกครั้ง หรืออนุญาตป๊อปอัปสำหรับเว็บนี้'
         : code === 'auth/network-request-failed' ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'
         : code === 'auth/unauthorized-domain' ? 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase'
-        : code === 'auth/user-mismatch' ? 'เลือกบัญชี Google คนละบัญชีกับที่เข้าสู่ระบบอยู่'
-        : code === 'auth/no-web-client-id' ? 'แอปยังไม่ได้ตั้งค่าการเข้าสู่ระบบ Google' : `${confirmDelete ? 'ลบบัญชีไม่สำเร็จ' : 'เข้าสู่ระบบไม่สำเร็จ'} ลองใหม่อีกครั้ง${code ? ` (${code})` : ''}`);
+        : code === 'auth/user-mismatch' ? 'เลือกบัญชี Google คนละบัญชีกับที่เข้าสู่ระบบอยู่' : `${confirmDelete ? 'ลบบัญชีไม่สำเร็จ' : 'เข้าสู่ระบบไม่สำเร็จ'} ลองใหม่อีกครั้ง${code ? ` (${code})` : ''}`);
     } finally { setBusy(false); }
   };
 
@@ -72,7 +71,7 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
         </button>
 
         {confirmDelete && user ? (
-          // Store rule: accounts must be deletable inside the app. Asks Google sign-in again before deleting.
+          // Users can delete their account and all its data themselves. Asks Google sign-in again before deleting.
           <div className="quote col" style={{ gap: 10 }} role="alert">
             <p className="t-body"><strong>ลบบัญชีถาวร?</strong></p>
             <p className="t-sm">งานทั้งหมด {taskCount} รายการ, Gemini key และการแจ้งเตือนที่เก็บในบัญชี {user.email} จะถูกลบจากทุกเครื่อง และกู้คืนไม่ได้ จะให้เลือกบัญชี Google อีกครั้งเพื่อยืนยัน</p>

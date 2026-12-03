@@ -59,6 +59,7 @@ git config user.email "6731503017@lamduan.mfu.ac.th"
   - ใช้ popup เท่านั้น (redirect พังบน Safari/iPad สำหรับเว็บบน GitHub Pages) และโหลด Firebase ล่วงหน้าเพื่อให้ popup เปิดภายในการแตะ
   - เปิดแอปครั้งถัดไป: โหลด Firebase ทันทีตอนสคริปต์เริ่ม + จำชื่อ/รูปโปรไฟล์ไว้ + **หน้าโหลด** (มาสคอต + "กำลังโหลดงานของ …") จนกว่าบัญชีและงานพร้อม
   - ออกจากระบบ = ล้าง cache ออฟไลน์ในเครื่อง
+  - ลบบัญชี: บัญชี → "ลบบัญชี…" → เลือกบัญชี Google ยืนยัน → ลบ `users/{uid}/tasks|devices|private` แล้วลบ Auth user (`deleteAccount` ใน `cloud.ts`)
 - **แจ้งเตือน**
   - ในแอป: เปิดแอปวันละครั้งจะแจ้งงานใกล้ส่ง (`reminders.ts`)
   - Push จริง (FCM) แม้ปิดแอป: ทุกวัน **08:00 เวลาไทย** เฉพาะงานสีแดง (ส่งวันนี้ถึงอีก 3 วัน ไม่รวมงานเลยกำหนด) งานติดดาวขึ้นก่อน
@@ -123,19 +124,11 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 
 ---
 
-## 4.1 แอป Android (Capacitor) — กำลังทำ
+## 4.1 แอปมือถือ: ใช้ PWA (ตัดสินใจ 3 ธ.ค. 2569)
 
-- ห่อเว็บเดิมด้วย Capacitor: `capacitor.config.ts` (appId `com.onionmemo.app` เปลี่ยนไม่ได้หลังขึ้น Play Store), โปรเจกต์ native อยู่ใน `android/`
-- ต้องมี Android Studio (มี SDK + JDK ในตัว)
-- แก้โค้ดเว็บแล้ว: `npm run android:sync` (build + คัดลอก `dist/` เข้า `android/`) แล้วเปิด `android/` ใน Android Studio กด Run
-- build APK จาก command line: ตั้ง `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr` แล้ว `cd android && gradlew assembleDebug`
-- ล็อกอิน Google ในแอป: ปลั๊กอิน `@capgo/capacitor-social-login` ขอ idToken แบบ native → `signInWithCredential` ของ Firebase (`src/lib/cloud.ts`) เว็บยังใช้ popup เหมือนเดิม
-  - ต้องตั้งค่าใน Firebase Console (บัญชีเจ้าของโปรเจกต์): Project settings → Add app → Android, package `com.onionmemo.app`, ใส่ SHA-1 ของ keystore ที่เซ็นแอป (debug ของแต่ละเครื่อง: `keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android`; ตอนขึ้น Play ต้องเพิ่ม SHA-1 ของ Play App Signing ด้วย)
-  - ใส่ **Web client ID** (Authentication → Sign-in method → Google → Web SDK configuration) ที่ `googleWebClientId` ใน `src/lib/firebase-config.ts`
-- Push ในแอป: `@capacitor/push-notifications` + `android/app/google-services.json`; `notify.mjs` ส่งบล็อก `android.notification` ให้ระบบแสดงเอง (ทดสอบส่งจริงแล้ว 3 ธ.ค. 2569)
-- ลบบัญชี (store บังคับ): บัญชี → "ลบบัญชี…" → เลือกบัญชี Google ยืนยัน → ลบ `users/{uid}/tasks|devices|private` แล้วลบ Auth user (`deleteAccount` ใน `cloud.ts`) ใช้ได้ทั้งแอปและเว็บ ลิงก์ "ขอลบบัญชี" ที่ Play ขอ = เว็บจริง (เข้าสู่ระบบ → บัญชี → ลบบัญชี…)
-- ยังไม่ทำ: ไอคอนแอป (ยังเป็นของ Capacitor), ช่องแจ้งเตือนชื่อไทย (ตอนนี้ใช้ช่อง fallback ของ FCM)
-- โหมดไม่ล็อกอิน (เก็บในเครื่อง) และ AI ช่วยแยกใช้ได้ตามปกติ
+- ไม่ทำแอปบน Google Play / App Store (ค่าใช้จ่ายสูง) ใช้เว็บแบบ PWA: ติดตั้งลงหน้าจอโฮม + push ผ่านเว็บ
+- เคยทำแอป Android ด้วย Capacitor ไว้ (ล็อกอิน native, push native) แล้วถอดออก ดูโค้ดเดิมได้ที่ PR #3 (`git show 7f18ef3`) ถ้าจะกลับไปทำ
+- Firebase ยังมีแอป Android `com.onionmemo.app` ลงทะเบียนอยู่ ไม่กระทบเว็บ ลบได้ใน Project settings
 
 ---
 
