@@ -39,7 +39,10 @@ for (const userRef of await db.collection('users').listDocuments()) {
   const res = await fcm.sendEachForMulticast({
     tokens,
     data: { title, body, tag: `due-${bkkToday}` },
+    // Web: data-only, the service worker draws it. Android app: the OS draws this notification block
+    // (the app has no service worker); web tokens ignore the android block.
     webpush: { headers: { Urgency: 'high', TTL: String(12 * 3600) } },
+    android: { priority: 'high', ttl: 12 * 3600 * 1000, notification: { title, body, tag: `due-${bkkToday}` } },
   });
   sent += res.successCount; failed += res.failureCount;
   // Remove tokens of uninstalled/expired devices.
