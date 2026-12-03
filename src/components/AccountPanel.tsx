@@ -3,6 +3,7 @@ import { prefetchCloud, type CloudModule } from '../lib/account';
 import type { PushState } from '../lib/push';
 import type { CloudUser } from '../lib/cloud';
 import { getGeminiKey } from '../lib/gemini';
+import { isIOS, isStandalone } from '../lib/reminders';
 import { Mascot } from './Bits';
 import { IconSpark, IconWarn } from './Icons';
 import { Modal } from './Modal';
@@ -62,6 +63,7 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
         )}
         {error && !confirmDelete && <span className="hint warn"><IconWarn width={16} height={16} />{error}</span>}
 
+        <InstallRow />
         {user && cloud && <NotifyRow uid={user.uid} cloud={cloud} onToast={onToast} />}
 
         <button className="setting-row" onClick={onOpenAi}>
@@ -138,6 +140,39 @@ function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; o
           {busy ? '…' : state === 'on' ? 'ปิด' : 'เปิด'}
         </button>
       )}
+    </div>
+  );
+}
+
+// Chrome / Edge / Samsung Internet fire this once, early (this module loads with the app): keep it so the
+// install button can open the system prompt later. Safari has no such event, so iPhone/iPad get instructions.
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
+let installPrompt: InstallPrompt | null = null;
+addEventListener('beforeinstallprompt', (e) => { installPrompt = e as InstallPrompt; });
+addEventListener('appinstalled', () => { installPrompt = null; });
+
+function InstallRow() {
+  const [, setTick] = useState(0);
+  const ios = isIOS();
+  if (isStandalone() || (!installPrompt && !ios)) return null;
+  const install = async () => {
+    const p = installPrompt;
+    if (!p) return;
+    await p.prompt();
+    await p.userChoice;
+    installPrompt = null; // a prompt can be used once
+    setTick((n) => n + 1);
+  };
+  return (
+    <div className="setting-row notify">
+      <span className="bell" aria-hidden="true">📲</span>
+      <span className="grow">
+        <span className="row-title">ติดตั้งลงหน้าจอโฮม</span>
+        <span className="t-xs">{ios
+          ? 'ใน Safari แตะปุ่มแชร์ → “เพิ่มลงหน้าจอโฮม” แล้วเปิด Onion Memo จากไอคอนนั้น (iPhone/iPad เปิดแจ้งเตือนได้หลังติดตั้ง)'
+          : 'เปิดจากไอคอนได้เหมือนแอป และเปิดได้แม้ไม่มีเน็ต'}</span>
+      </span>
+      {!ios && <button className="btn sm p" onClick={install}>ติดตั้ง</button>}
     </div>
   );
 }

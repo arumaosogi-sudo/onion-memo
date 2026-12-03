@@ -6,4 +6,6 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [react()],
   server: { port: 5173 },
+  // Read by public/firebase-messaging-sw.js to cache the current build for offline use.
+  build: { manifest: 'asset-manifest.json' },
 });

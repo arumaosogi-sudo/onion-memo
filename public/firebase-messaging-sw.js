@@ -39,3 +39,77 @@ self.addEventListener('notificationclick', (event) => {
     return clients.openWindow(url);
   })());
 });
+
+/* ---- Offline app shell ----
+   Same worker as push (a scope has one service worker). Pages: network first, cached copy when offline.
+   Build files (/assets/, hashed): cache first. Firebase / Gemini / other sites: never touched.
+   asset-manifest.json (written by vite build) lists the current build; files from older builds are dropped. */
+const SHELL = 'onion-shell-v1';
+const MANIFEST = scopeUrl + 'asset-manifest.json';
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  event.waitUntil(refreshShell());
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== SHELL) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+async function refreshShell() {
+  try {
+    const cache = await caches.open(SHELL);
+    const res = await fetch(MANIFEST, { cache: 'no-store' });
+    if (!res.ok) return;
+    const text = await res.clone().text();
+    const old = await cache.match(MANIFEST);
+    if (old && (await old.text()) === text) return; // same build, nothing to do
+    const entries = Object.values(JSON.parse(text));
+    const current = new Set(entries.flatMap((e) => [e.file, ...(e.css || [])]).map((f) => scopeUrl + f));
+    // Start-up files now; lazy chunks (Firebase, push) get cached the first time they load.
+    const startup = entries.filter((e) => e.isEntry).flatMap((e) => [e.file, ...(e.css || [])]).map((f) => scopeUrl + f);
+    await cache.addAll([scopeUrl, ...startup]);
+    for (const req of await cache.keys()) {
+      if (req.url.includes('/assets/') && !current.has(req.url)) await cache.delete(req);
+    }
+    await cache.put(MANIFEST, res);
+  } catch { /* offline or mid-deploy: try again next launch */ }
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || !req.url.startsWith(scopeUrl)) return;
+  if (req.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(req);
+        if (res.ok) {
+          await (await caches.open(SHELL)).put(scopeUrl, res.clone());
+          event.waitUntil(refreshShell());
+        }
+        return res;
+      } catch {
+        return (await caches.match(scopeUrl)) || Response.error();
+      }
+    })());
+    return;
+  }
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith((async () => {
+      const hit = await caches.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) (await caches.open(SHELL)).put(req, res.clone());
+      return res;
+    })());
+    return;
+  }
+  // Icons, manifest, favicon: network, cached copy when offline.
+  event.respondWith(fetch(req).then((res) => {
+    if (res.ok) { const copy = res.clone(); caches.open(SHELL).then((c) => c.put(req, copy)); }
+    return res;
+  }).catch(async () => (await caches.match(req)) || Response.error()));
+});

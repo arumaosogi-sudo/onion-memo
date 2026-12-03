@@ -65,6 +65,11 @@ git config user.email "6731503017@lamduan.mfu.ac.th"
   - Push จริง (FCM) แม้ปิดแอป: ทุกวัน **08:00 เวลาไทย** เฉพาะงานสีแดง (ส่งวันนี้ถึงอีก 3 วัน ไม่รวมงานเลยกำหนด) งานติดดาวขึ้นก่อน
   - เปิดทีละเครื่อง: บัญชี → 🔔 → เปิด, iPhone/iPad ต้อง "เพิ่มลงหน้าจอโฮม" แล้วเปิดจากไอคอนก่อน
 - **PWA**: manifest + ไอคอน ติดตั้งลงหน้าจอโฮมได้, โหมดมืดตาม `prefers-color-scheme`
+  - เปิดได้แม้ออฟไลน์: `public/firebase-messaging-sw.js` (ตัวเดียวกับ push) แคชหน้าแอป (network ก่อน) และไฟล์ build `/assets/` (cache ก่อน) อ่านรายการไฟล์จาก `asset-manifest.json` ที่ `vite build` สร้าง ไฟล์ build เก่าถูกลบเอง; ลงทะเบียน SW ตอนเปิดแอป (`main.tsx`, เฉพาะ production)
+  - หลัง deploy หน้าที่เปิดค้างไว้หาไฟล์เก่าไม่เจอ → รีโหลดเองครั้งเดียว (`vite:preloadError` ใน `main.tsx`)
+  - ฟอนต์ Itim/Prompt มากับแอป (`@fontsource/*`) ไม่เรียก Google Fonts
+  - บัญชี → "ติดตั้งลงหน้าจอโฮม": Chrome/Edge/Samsung เปิดหน้าติดตั้งของระบบ, iPhone/iPad แสดงวิธีเพิ่มจาก Safari
+  - ทดสอบออฟไลน์: `npm run build && npm run preview` เปิดหน้าเว็บสองครั้ง แล้วปิด server แล้วรีโหลด
 - **Layout**: มือถือ (แถบล่าง), แท็บเล็ต ≥768px (แถบบน + ปฏิทินด้านข้าง), เดสก์ท็อป ≥1280px (แถบข้าง), รองรับจอ 320px
 
 ---
