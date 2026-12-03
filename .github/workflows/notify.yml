@@ -1,12 +1,16 @@
-name: Daily due-soon push (08:00 Bangkok)
+name: Daily due-soon push (each user's chosen hour)
 
 on:
   schedule:
-    - cron: '0 1 * * *'   # 01:00 UTC = 08:00 Asia/Bangkok (GitHub may start a few minutes late)
+    - cron: '0 * * * *'   # every hour; notify.mjs sends to users whose chosen Bangkok hour is now (GitHub may start a few minutes late)
   workflow_dispatch:
     inputs:
       dry_run:
         description: 'Only log what would be sent'
+        type: boolean
+        default: false
+      force:
+        description: 'Send to everyone now, ignoring the hour each user chose'
         type: boolean
         default: false
 
@@ -26,3 +30,4 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          FORCE: ${{ inputs.force && '1' || '0' }}

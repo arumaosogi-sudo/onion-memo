@@ -62,9 +62,14 @@ git config user.email "6731503017@lamduan.mfu.ac.th"
   - ลบบัญชี: บัญชี → "ลบบัญชี…" → เลือกบัญชี Google ยืนยัน → ลบ `users/{uid}/tasks|devices|private` แล้วลบ Auth user (`deleteAccount` ใน `cloud.ts`)
 - **แจ้งเตือน**
   - ในแอป: เปิดแอปวันละครั้งจะแจ้งงานใกล้ส่ง (`reminders.ts`)
-  - Push จริง (FCM) แม้ปิดแอป: ทุกวัน **08:00 เวลาไทย** เฉพาะงานสีแดง (ส่งวันนี้ถึงอีก 3 วัน ไม่รวมงานเลยกำหนด) งานติดดาวขึ้นก่อน
+  - Push จริง (FCM) แม้ปิดแอป: ทุกวัน **เวลาที่ผู้ใช้เลือก** (บัญชี → 🔔 → เวลาแจ้งเตือน, เวลาไทย, ค่าเริ่มต้น 08:00, ใช้ทุกเครื่องในบัญชี) เฉพาะงานสีแดง (ส่งวันนี้ถึงอีก 3 วัน ไม่รวมงานเลยกำหนด) งานติดดาวขึ้นก่อน
   - เปิดทีละเครื่อง: บัญชี → 🔔 → เปิด, iPhone/iPad ต้อง "เพิ่มลงหน้าจอโฮม" แล้วเปิดจากไอคอนก่อน
 - **PWA**: manifest + ไอคอน ติดตั้งลงหน้าจอโฮมได้, โหมดมืดตาม `prefers-color-scheme`
+  - เปิดได้แม้ออฟไลน์: `public/firebase-messaging-sw.js` (ตัวเดียวกับ push) แคชหน้าแอป (network ก่อน) และไฟล์ build `/assets/` (cache ก่อน) อ่านรายการไฟล์จาก `asset-manifest.json` ที่ `vite build` สร้าง ไฟล์ build เก่าถูกลบเอง; ลงทะเบียน SW ตอนเปิดแอป (`main.tsx`, เฉพาะ production)
+  - หลัง deploy หน้าที่เปิดค้างไว้หาไฟล์เก่าไม่เจอ → รีโหลดเองครั้งเดียว (`vite:preloadError` ใน `main.tsx`)
+  - ฟอนต์ Itim/Prompt มากับแอป (`@fontsource/*`) ไม่เรียก Google Fonts
+  - บัญชี → "ติดตั้งลงหน้าจอโฮม": Chrome/Edge/Samsung เปิดหน้าติดตั้งของระบบ, iPhone/iPad แสดงวิธีเพิ่มจาก Safari
+  - ทดสอบออฟไลน์: `npm run build && npm run preview` เปิดหน้าเว็บสองครั้ง แล้วปิด server แล้วรีโหลด
 - **Layout**: มือถือ (แถบล่าง), แท็บเล็ต ≥768px (แถบบน + ปฏิทินด้านข้าง), เดสก์ท็อป ≥1280px (แถบข้าง), รองรับจอ 320px
 
 ---
@@ -99,7 +104,7 @@ public/                   ไอคอน, manifest, firebase-messaging-sw.js
 scripts/notify.mjs        ตัวส่ง push รายวัน (firebase-admin)
 .github/workflows/
   pages.yml               test → build (BASE_PATH=/onion-memo/) → deploy GitHub Pages
-  notify.yml              cron '0 1 * * *' (= 08:00 ไทย) + กดรันเองได้ (มี dry_run)
+  notify.yml              cron ทุกชั่วโมง '0 * * * *' ส่งให้ผู้ใช้ที่เลือกชั่วโมงนั้น + กดรันเองได้ (dry_run, force = ส่งทุกคนตอนนี้)
 firestore.rules           อ่าน/เขียนได้เฉพาะเจ้าของ users/{uid}/**
 docs/design/              ไฟล์ HTML ต้นแบบดีไซน์ + สคริปต์ Figma
 ```
@@ -107,7 +112,7 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 ข้อมูลใน Firestore:
 
 - `users/{uid}/tasks/{taskId}`: `{ id, title, detail, due (YYYY-MM-DD|null), createdAt, doneAt|null, starred }`
-- `users/{uid}/private/settings`: `{ geminiKey }`
+- `users/{uid}/private/settings`: `{ geminiKey, notifyHour }`
 - `users/{uid}/devices/{fcmToken}`: `{ token, ua, updatedAt }`
 
 ---
@@ -117,7 +122,7 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 - **เว็บ**: push เข้า `main` → GitHub Actions `pages.yml` build + deploy เอง (~1–2 นาที)
 - **Firestore rules**: แก้ `firestore.rules` แล้ว `npx firebase-tools deploy --only firestore:rules --project onion-memo-fbbe4`
 - **ทดสอบแจ้งเตือน**: GitHub → Actions → "notify" → Run workflow (ติ๊ก `dry_run` = ดูเฉยๆ ไม่ส่ง) ดู log `date= users= sent= failed= pruned=`
-- **เปลี่ยนเวลาแจ้งเตือน**: แก้ cron ใน `.github/workflows/notify.yml` (เวลาเป็น UTC, ไทย = UTC+7)
+- **เวลาแจ้งเตือน**: ผู้ใช้เลือกเองในแอป (`notifyHour` ใน settings) ค่าเริ่มต้นอยู่ที่ `NOTIFY_HOUR_DEFAULT` ทั้งใน `cloud.ts` และ `notify.mjs` (ต้องตรงกัน); รันเองจาก Actions ต้องติ๊ก `force` ถึงจะส่งทุกคนทันที
 - **เปลี่ยนเงื่อนไขแจ้งเตือน**: แก้ช่วงวันใน `scripts/notify.mjs`
 - Firebase Console → Authentication → Settings → Authorized domains ต้องมี `arumaosogi-sudo.github.io` (มีแล้ว)
 - โปรเจกต์ Vercel เก่ายังไม่ได้ลบ (ตั้งใจเก็บไว้) ไม่ได้ใช้แล้ว ลบได้ภายหลังที่ vercel.com
@@ -156,6 +161,5 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 ## 7. ไอเดียทำต่อ (ยังไม่ได้ทำ)
 
 - Rotate Gemini key และ service account key
-- ตั้งเวลาแจ้งเตือนเองในแอป (ตอนนี้ fix 08:00)
 - รันสคริปต์ Figma dark-mode Variables + prototype ให้ครบเมื่อโควตาพร้อม
 - ลบโปรเจกต์ Vercel เก่าเมื่อแน่ใจ

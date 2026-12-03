@@ -3,6 +3,7 @@ import { prefetchCloud, type CloudModule } from '../lib/account';
 import type { PushState } from '../lib/push';
 import type { CloudUser } from '../lib/cloud';
 import { getGeminiKey } from '../lib/gemini';
+import { isIOS, isStandalone } from '../lib/reminders';
 import { Mascot } from './Bits';
 import { IconSpark, IconWarn } from './Icons';
 import { Modal } from './Modal';
@@ -62,6 +63,7 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
         )}
         {error && !confirmDelete && <span className="hint warn"><IconWarn width={16} height={16} />{error}</span>}
 
+        <InstallRow />
         {user && cloud && <NotifyRow uid={user.uid} cloud={cloud} onToast={onToast} />}
 
         <button className="setting-row" onClick={onOpenAi}>
@@ -95,18 +97,21 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
   );
 }
 
-const PUSH_TEXT: Record<PushState, string> = {
-  on: 'เปิดอยู่บนเครื่องนี้ · แจ้งงานสีแดงทุกวัน 08:00',
-  off: 'แจ้งงานที่ต้องส่งวันนี้หรือภายใน 3 วัน ทุกวัน 08:00',
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+const pushText = (state: PushState, hour: number): string => ({
+  on: `เปิดอยู่บนเครื่องนี้ · แจ้งงานสีแดงทุกวัน ${hh(hour)}`,
+  off: `แจ้งงานที่ต้องส่งวันนี้หรือภายใน 3 วัน ทุกวัน ${hh(hour)}`,
   denied: 'การแจ้งเตือนของ Onion Memo ถูกปิดอยู่ เปิดได้ในการตั้งค่าของเครื่องหรือเบราว์เซอร์',
   'needs-install': 'บน iPad/iPhone: แตะปุ่มแชร์ → “เพิ่มลงหน้าจอโฮม” แล้วเปิด Onion Memo จากไอคอนนั้น จึงจะเปิดแจ้งเตือนได้',
   unsupported: 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน',
-};
+})[state];
 
 function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; onToast: (m: string, error?: boolean) => void }) {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hour, setHour] = useState(cloud.NOTIFY_HOUR_DEFAULT);
   useEffect(() => { cloud.loadPush().then((p) => p.pushState()).then(setState).catch(() => setState('unsupported')); }, [cloud]);
+  useEffect(() => { cloud.getNotifyHour(uid).then(setHour).catch(() => {}); }, [cloud, uid]);
 
   const toggle = async () => {
     setBusy(true);
@@ -118,11 +123,18 @@ function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; o
       } else {
         const s = await p.enablePush((t) => cloud.saveDevice(uid, t));
         setState(s);
-        if (s === 'on') onToast('เปิดการแจ้งเตือนแล้ว · จะแจ้งงานใกล้ส่งทุกวัน 08:00');
+        if (s === 'on') onToast(`เปิดการแจ้งเตือนแล้ว · จะแจ้งงานใกล้ส่งทุกวัน ${hh(hour)}`);
       }
     } catch {
       onToast('เปิดการแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง', true);
     } finally { setBusy(false); }
+  };
+
+  const pickHour = (h: number) => {
+    const before = hour;
+    setHour(h);
+    cloud.setNotifyHour(uid, h).then(() => onToast(`จะแจ้งเตือนทุกวันเวลา ${hh(h)} (ทุกเครื่องในบัญชีนี้)`))
+      .catch(() => { setHour(before); onToast('บันทึกเวลาแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง', true); });
   };
 
   const canToggle = state === 'on' || state === 'off';
@@ -131,13 +143,55 @@ function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; o
       <span className="bell" aria-hidden="true">🔔</span>
       <span className="grow">
         <span className="row-title">แจ้งเตือนงานใกล้ส่ง</span>
-        <span className="t-xs">{state ? PUSH_TEXT[state] : 'กำลังตรวจสอบ…'}</span>
+        <span className="t-xs">{state ? pushText(state, hour) : 'กำลังตรวจสอบ…'}</span>
+        {canToggle && (
+          <label className="t-xs hour-pick">
+            เวลาแจ้งเตือน{' '}
+            <select value={hour} onChange={(e) => pickHour(Number(e.target.value))}>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hh(h)}</option>)}
+            </select>
+            {' '}น. (เวลาไทย)
+          </label>
+        )}
       </span>
       {canToggle && (
         <button className={`btn sm ${state === 'on' ? 'g' : 'p'}`} disabled={busy} onClick={toggle} aria-pressed={state === 'on'}>
           {busy ? '…' : state === 'on' ? 'ปิด' : 'เปิด'}
         </button>
       )}
+    </div>
+  );
+}
+
+// Chrome / Edge / Samsung Internet fire this once, early (this module loads with the app): keep it so the
+// install button can open the system prompt later. Safari has no such event, so iPhone/iPad get instructions.
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
+let installPrompt: InstallPrompt | null = null;
+addEventListener('beforeinstallprompt', (e) => { installPrompt = e as InstallPrompt; });
+addEventListener('appinstalled', () => { installPrompt = null; });
+
+function InstallRow() {
+  const [, setTick] = useState(0);
+  const ios = isIOS();
+  if (isStandalone() || (!installPrompt && !ios)) return null;
+  const install = async () => {
+    const p = installPrompt;
+    if (!p) return;
+    await p.prompt();
+    await p.userChoice;
+    installPrompt = null; // a prompt can be used once
+    setTick((n) => n + 1);
+  };
+  return (
+    <div className="setting-row notify">
+      <span className="bell" aria-hidden="true">📲</span>
+      <span className="grow">
+        <span className="row-title">ติดตั้งลงหน้าจอโฮม</span>
+        <span className="t-xs">{ios
+          ? 'ใน Safari แตะปุ่มแชร์ → “เพิ่มลงหน้าจอโฮม” แล้วเปิด Onion Memo จากไอคอนนั้น (iPhone/iPad เปิดแจ้งเตือนได้หลังติดตั้ง)'
+          : 'เปิดจากไอคอนได้เหมือนแอป และเปิดได้แม้ไม่มีเน็ต'}</span>
+      </span>
+      {!ios && <button className="btn sm p" onClick={install}>ติดตั้ง</button>}
     </div>
   );
 }
