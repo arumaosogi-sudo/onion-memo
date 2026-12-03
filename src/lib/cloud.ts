@@ -1,15 +1,16 @@
 // Firebase Auth (Google) + Firestore sync. Loaded lazily so device-only users don't download it.
-// Data layout: users/{uid}/tasks/{taskId}, users/{uid}/private/settings { geminiKey }.
+// Data layout: users/{uid}/tasks/{taskId}, users/{uid}/private/settings { geminiKey }, users/{uid}/devices/{fcmToken}.
 import { initializeApp } from 'firebase/app';
 import {
-  GoogleAuthProvider, browserLocalPersistence, getAuth, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged,
-  setPersistence, signInWithCredential, signInWithPopup, signOut, type User,
+  GoogleAuthProvider, browserLocalPersistence, deleteUser, getAuth, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged,
+  reauthenticateWithCredential, reauthenticateWithPopup, setPersistence, signInWithCredential, signInWithPopup, signOut,
+  type User,
 } from 'firebase/auth';
 import { Capacitor } from '@capacitor/core';
 import { SocialLogin } from '@capgo/capacitor-social-login';
 import {
-  clearIndexedDbPersistence, collection, deleteDoc, doc, getDoc, initializeFirestore, terminate, onSnapshot, persistentLocalCache,
-  persistentMultipleTabManager, setDoc, writeBatch,
+  clearIndexedDbPersistence, collection, deleteDoc, doc, getDoc, getDocsFromServer, initializeFirestore, terminate, onSnapshot,
+  persistentLocalCache, persistentMultipleTabManager, setDoc, writeBatch, type DocumentReference,
 } from 'firebase/firestore';
 import { firebaseConfig, googleWebClientId } from './firebase-config';
 import type { Task } from './store';
@@ -32,23 +33,29 @@ export function watchAuth(cb: (u: CloudUser | null) => void): () => void {
 
 const authError = (code: string) => Object.assign(new Error(code), { code });
 
-export async function signInGoogle(): Promise<void> {
-  if (native) {
-    if (!googleWebClientId) throw authError('auth/no-web-client-id');
-    await SocialLogin.initialize({ google: { webClientId: googleWebClientId } });
-    const res = await SocialLogin.login({ provider: 'google', options: {} }).catch((e: { code?: string }) => {
-      throw e.code === 'USER_CANCELLED' ? authError('auth/popup-closed-by-user') : e;
-    });
-    const idToken = (res.result as { idToken?: string | null }).idToken;
-    if (!idToken) throw authError('auth/missing-id-token');
-    await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
-    return;
-  }
+/** Native app: Google account picker → Firebase credential. */
+async function nativeGoogleCredential() {
+  if (!googleWebClientId) throw authError('auth/no-web-client-id');
+  await SocialLogin.initialize({ google: { webClientId: googleWebClientId } });
+  const res = await SocialLogin.login({ provider: 'google', options: {} }).catch((e: { code?: string }) => {
+    throw e.code === 'USER_CANCELLED' ? authError('auth/popup-closed-by-user') : e;
+  });
+  const idToken = (res.result as { idToken?: string | null }).idToken;
+  if (!idToken) throw authError('auth/missing-id-token');
+  return GoogleAuthProvider.credential(idToken);
+}
+
+const googleProvider = () => {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
+  return provider;
+};
+
+export async function signInGoogle(): Promise<void> {
+  if (native) { await signInWithCredential(auth, await nativeGoogleCredential()); return; }
   // Popup only: redirect sign-in breaks on Safari/iOS for sites not hosted on the
   // Firebase auth domain (cross-site storage is blocked), and GitHub Pages is one of them.
-  await signInWithPopup(auth, provider);
+  await signInWithPopup(auth, googleProvider());
 }
 
 /** Sign out and wipe the offline cache so the next person on this device can't read the data. */
@@ -77,12 +84,35 @@ export async function importTasks(uid: string, list: Task[]): Promise<void> {
   }
 }
 
-export async function removeAll(uid: string, ids: string[]): Promise<void> {
-  for (let i = 0; i < ids.length; i += 400) {
+async function removeRefs(refs: DocumentReference[]): Promise<void> {
+  for (let i = 0; i < refs.length; i += 400) {
     const batch = writeBatch(db);
-    for (const id of ids.slice(i, i + 400)) batch.delete(doc(db, 'users', uid, 'tasks', id));
+    for (const r of refs.slice(i, i + 400)) batch.delete(r);
     await batch.commit();
   }
+}
+
+export const removeAll = (uid: string, ids: string[]) => removeRefs(ids.map((id) => doc(db, 'users', uid, 'tasks', id)));
+
+/**
+ * Delete the account (store rules: users must be able to do this in the app): confirm who it is with Google
+ * again (Firebase only deletes a user who signed in recently), then delete every doc under users/{uid},
+ * then the Auth user, then this device's offline cache. Needs a connection: deletes must reach the server.
+ */
+export async function deleteAccount(): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw authError('auth/no-current-user');
+  if (!navigator.onLine) throw authError('auth/network-request-failed');
+  // Reauth first, so a cancelled picker leaves the account untouched (and a different Google account is refused).
+  if (native) await reauthenticateWithCredential(user, await nativeGoogleCredential());
+  else await reauthenticateWithPopup(user, googleProvider());
+  for (const name of ['tasks', 'devices', 'private']) {
+    const snap = await getDocsFromServer(collection(db, 'users', user.uid, name));
+    await removeRefs(snap.docs.map((d) => d.ref));
+  }
+  await deleteUser(user);
+  if (native) await SocialLogin.logout({ provider: 'google' }).catch(() => {});
+  try { await terminate(db); await clearIndexedDbPersistence(db); } catch { /* best effort */ }
 }
 
 const settingsRef = (uid: string) => doc(db, 'users', uid, 'private', 'settings');

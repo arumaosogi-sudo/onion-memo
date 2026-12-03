@@ -132,7 +132,9 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 - ล็อกอิน Google ในแอป: ปลั๊กอิน `@capgo/capacitor-social-login` ขอ idToken แบบ native → `signInWithCredential` ของ Firebase (`src/lib/cloud.ts`) เว็บยังใช้ popup เหมือนเดิม
   - ต้องตั้งค่าใน Firebase Console (บัญชีเจ้าของโปรเจกต์): Project settings → Add app → Android, package `com.onionmemo.app`, ใส่ SHA-1 ของ keystore ที่เซ็นแอป (debug ของแต่ละเครื่อง: `keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android`; ตอนขึ้น Play ต้องเพิ่ม SHA-1 ของ Play App Signing ด้วย)
   - ใส่ **Web client ID** (Authentication → Sign-in method → Google → Web SDK configuration) ที่ `googleWebClientId` ใน `src/lib/firebase-config.ts`
-- ยังไม่ทำงานในแอป: push แจ้งเตือน (service worker ใช้ไม่ได้ → FCM native), ไอคอนแอปยังเป็นของ Capacitor
+- Push ในแอป: `@capacitor/push-notifications` + `android/app/google-services.json`; `notify.mjs` ส่งบล็อก `android.notification` ให้ระบบแสดงเอง (ทดสอบส่งจริงแล้ว 3 ธ.ค. 2569)
+- ลบบัญชี (store บังคับ): บัญชี → "ลบบัญชี…" → เลือกบัญชี Google ยืนยัน → ลบ `users/{uid}/tasks|devices|private` แล้วลบ Auth user (`deleteAccount` ใน `cloud.ts`) ใช้ได้ทั้งแอปและเว็บ ลิงก์ "ขอลบบัญชี" ที่ Play ขอ = เว็บจริง (เข้าสู่ระบบ → บัญชี → ลบบัญชี…)
+- ยังไม่ทำ: ไอคอนแอป (ยังเป็นของ Capacitor), ช่องแจ้งเตือนชื่อไทย (ตอนนี้ใช้ช่อง fallback ของ FCM)
 - โหมดไม่ล็อกอิน (เก็บในเครื่อง) และ AI ช่วยแยกใช้ได้ตามปกติ
 
 ---

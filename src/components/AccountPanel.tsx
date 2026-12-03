@@ -8,13 +8,14 @@ import { IconSpark, IconWarn } from './Icons';
 import { Modal } from './Modal';
 
 /** Account (Google sign-in + sync) and app settings in one sheet. */
-export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSignOut, onOpenAi, onClose, onToast }: {
+export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSignOut, onDeleteAccount, onOpenAi, onClose, onToast }: {
   enabled: boolean; user: CloudUser | null; cloud: CloudModule | null; taskCount: number; onToast: (m: string, error?: boolean) => void;
-  onSignIn: () => Promise<void>; onSignOut: () => Promise<void>; onOpenAi: () => void; onClose: () => void;
+  onSignIn: () => Promise<void>; onSignOut: () => Promise<void>; onDeleteAccount: () => Promise<void>; onOpenAi: () => void; onClose: () => void;
 }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const hasKey = !!getGeminiKey();
   useEffect(() => { if (enabled && !user) prefetchCloud(); }, [enabled, user]);
 
@@ -23,11 +24,12 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
     try { await fn(); } catch (e) {
       const code = (e as { code?: string }).code ?? '';
       setError(code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
-        ? 'ยกเลิกการเข้าสู่ระบบ'
+        ? (confirmDelete ? 'ยกเลิกแล้ว · บัญชียังอยู่ครบ' : 'ยกเลิกการเข้าสู่ระบบ')
         : code === 'auth/popup-blocked' ? 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ แตะปุ่มอีกครั้ง หรืออนุญาตป๊อปอัปสำหรับเว็บนี้'
         : code === 'auth/network-request-failed' ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'
         : code === 'auth/unauthorized-domain' ? 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase'
-        : code === 'auth/no-web-client-id' ? 'แอปยังไม่ได้ตั้งค่าการเข้าสู่ระบบ Google' : `เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง${code ? ` (${code})` : ''}`);
+        : code === 'auth/user-mismatch' ? 'เลือกบัญชี Google คนละบัญชีกับที่เข้าสู่ระบบอยู่'
+        : code === 'auth/no-web-client-id' ? 'แอปยังไม่ได้ตั้งค่าการเข้าสู่ระบบ Google' : `${confirmDelete ? 'ลบบัญชีไม่สำเร็จ' : 'เข้าสู่ระบบไม่สำเร็จ'} ลองใหม่อีกครั้ง${code ? ` (${code})` : ''}`);
     } finally { setBusy(false); }
   };
 
@@ -59,7 +61,7 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
             </button>
           </div>
         )}
-        {error && <span className="hint warn"><IconWarn width={16} height={16} />{error}</span>}
+        {error && !confirmDelete && <span className="hint warn"><IconWarn width={16} height={16} />{error}</span>}
 
         {user && cloud && <NotifyRow uid={user.uid} cloud={cloud} onToast={onToast} />}
 
@@ -69,11 +71,26 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
           <span className="t-xs">{hasKey ? 'ใส่ key แล้ว' : 'ยังไม่ได้ใส่ key'}</span>
         </button>
 
-        <div className="acts">
-          {user && <button className="btn g sm danger" disabled={busy} onClick={() => run(onSignOut)}>ออกจากระบบ</button>}
-          <span className="grow" />
-          <button className="btn s sm" onClick={onClose}>ปิด</button>
-        </div>
+        {confirmDelete && user ? (
+          // Store rule: accounts must be deletable inside the app. Asks Google sign-in again before deleting.
+          <div className="quote col" style={{ gap: 10 }} role="alert">
+            <p className="t-body"><strong>ลบบัญชีถาวร?</strong></p>
+            <p className="t-sm">งานทั้งหมด {taskCount} รายการ, Gemini key และการแจ้งเตือนที่เก็บในบัญชี {user.email} จะถูกลบจากทุกเครื่อง และกู้คืนไม่ได้ จะให้เลือกบัญชี Google อีกครั้งเพื่อยืนยัน</p>
+            {error && <span className="hint warn"><IconWarn width={16} height={16} />{error}</span>}
+            <div className="acts">
+              <span className="grow" />
+              <button className="btn g sm" disabled={busy} onClick={() => { setConfirmDelete(false); setError(''); }}>ยกเลิก</button>
+              <button className="btn danger-p" disabled={busy} onClick={() => run(onDeleteAccount)}>{busy ? 'กำลังลบ…' : 'ลบบัญชีถาวร'}</button>
+            </div>
+          </div>
+        ) : (
+          <div className="acts">
+            {user && <button className="btn g sm danger" disabled={busy} onClick={() => run(onSignOut)}>ออกจากระบบ</button>}
+            {user && <button className="btn g sm danger" disabled={busy} onClick={() => { setConfirmDelete(true); setError(''); }}>ลบบัญชี…</button>}
+            <span className="grow" />
+            <button className="btn s sm" onClick={onClose}>ปิด</button>
+          </div>
+        )}
       </div>
     </Modal>
   );
