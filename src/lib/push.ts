@@ -4,15 +4,38 @@
 // Lazy-loaded together with Firebase (see account.ts).
 import { getMessaging, getToken, deleteToken, isSupported, onMessage } from 'firebase/messaging';
 import { getApp } from 'firebase/app';
+import { Capacitor } from '@capacitor/core';
+import { PushNotifications } from '@capacitor/push-notifications';
 import { isIOS, isStandalone } from './reminders';
 
 const SW_URL = `${import.meta.env.BASE_URL}firebase-messaging-sw.js`;
 const TOKEN_KEY = 'stt.pushToken';
-
+// In the Android app there is no service worker: the OS delivers FCM pushes and the plugin gives the token.
+const native = Capacitor.isNativePlatform();
 
 export type PushState = 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on';
 
+async function nativeToken(): Promise<string> {
+  let resolve!: (t: string) => void, reject!: (e: Error) => void;
+  const got = new Promise<string>((a, b) => { resolve = a; reject = b; });
+  const subs = await Promise.all([
+    PushNotifications.addListener('registration', (t) => resolve(t.value)),
+    PushNotifications.addListener('registrationError', (e) => reject(new Error(e.error))),
+  ]);
+  try {
+    await PushNotifications.register();
+    return await got;
+  } finally {
+    subs.forEach((s) => void s.remove());
+  }
+}
+
 export async function pushState(): Promise<PushState> {
+  if (native) {
+    const p = await PushNotifications.checkPermissions();
+    if (p.receive === 'denied') return 'denied';
+    return p.receive === 'granted' && localStorage.getItem(TOKEN_KEY) ? 'on' : 'off';
+  }
   if (!('Notification' in window) || !('serviceWorker' in navigator)) return isIOS() && !isStandalone() ? 'needs-install' : 'unsupported';
   if (isIOS() && !isStandalone()) return 'needs-install';
   if (!(await isSupported().catch(() => false))) return 'unsupported';
@@ -26,6 +49,14 @@ async function registration() {
 
 /** Must be called from a tap (permission prompt). Returns the token stored for this device. */
 export async function enablePush(save: (token: string) => Promise<void>): Promise<PushState> {
+  if (native) {
+    const p = await PushNotifications.requestPermissions();
+    if (p.receive !== 'granted') return p.receive === 'denied' ? 'denied' : 'off';
+    const token = await nativeToken();
+    await save(token);
+    localStorage.setItem(TOKEN_KEY, token);
+    return 'on';
+  }
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
   const reg = await registration();
@@ -37,7 +68,8 @@ export async function enablePush(save: (token: string) => Promise<void>): Promis
 
 export async function disablePush(remove: (token: string) => Promise<void>): Promise<void> {
   const token = localStorage.getItem(TOKEN_KEY);
-  try { await deleteToken(getMessaging(getApp())); } catch { /* already gone */ }
+  if (native) await PushNotifications.unregister().catch(() => {});
+  else try { await deleteToken(getMessaging(getApp())); } catch { /* already gone */ }
   if (token) await remove(token).catch(() => {});
   localStorage.removeItem(TOKEN_KEY);
 }

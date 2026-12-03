@@ -26,7 +26,8 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
         ? 'ยกเลิกการเข้าสู่ระบบ'
         : code === 'auth/popup-blocked' ? 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ แตะปุ่มอีกครั้ง หรืออนุญาตป๊อปอัปสำหรับเว็บนี้'
         : code === 'auth/network-request-failed' ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'
-        : code === 'auth/unauthorized-domain' ? 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase' : `เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง${code ? ` (${code})` : ''}`);
+        : code === 'auth/unauthorized-domain' ? 'โดเมนนี้ยังไม่ได้รับอนุญาตใน Firebase'
+        : code === 'auth/no-web-client-id' ? 'แอปยังไม่ได้ตั้งค่าการเข้าสู่ระบบ Google' : `เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง${code ? ` (${code})` : ''}`);
     } finally { setBusy(false); }
   };
 
@@ -81,7 +82,7 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
 const PUSH_TEXT: Record<PushState, string> = {
   on: 'เปิดอยู่บนเครื่องนี้ · แจ้งงานสีแดงทุกวัน 08:00',
   off: 'แจ้งงานที่ต้องส่งวันนี้หรือภายใน 3 วัน ทุกวัน 08:00',
-  denied: 'เบราว์เซอร์บล็อกการแจ้งเตือนของเว็บนี้ เปิดได้ในการตั้งค่าเบราว์เซอร์',
+  denied: 'การแจ้งเตือนของ Onion Memo ถูกปิดอยู่ เปิดได้ในการตั้งค่าของเครื่องหรือเบราว์เซอร์',
   'needs-install': 'บน iPad/iPhone: แตะปุ่มแชร์ → “เพิ่มลงหน้าจอโฮม” แล้วเปิด Onion Memo จากไอคอนนั้น จึงจะเปิดแจ้งเตือนได้',
   unsupported: 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน',
 };

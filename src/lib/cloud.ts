@@ -2,21 +2,26 @@
 // Data layout: users/{uid}/tasks/{taskId}, users/{uid}/private/settings { geminiKey }.
 import { initializeApp } from 'firebase/app';
 import {
-  GoogleAuthProvider, browserLocalPersistence, getAuth, onAuthStateChanged, setPersistence,
-  signInWithPopup, signOut, type User,
+  GoogleAuthProvider, browserLocalPersistence, getAuth, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged,
+  setPersistence, signInWithCredential, signInWithPopup, signOut, type User,
 } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
+import { SocialLogin } from '@capgo/capacitor-social-login';
 import {
   clearIndexedDbPersistence, collection, deleteDoc, doc, getDoc, initializeFirestore, terminate, onSnapshot, persistentLocalCache,
   persistentMultipleTabManager, setDoc, writeBatch,
 } from 'firebase/firestore';
-import { firebaseConfig } from './firebase-config';
+import { firebaseConfig, googleWebClientId } from './firebase-config';
 import type { Task } from './store';
 
 const app = initializeApp(firebaseConfig!);
-const auth = getAuth(app);
+// In the Android/iOS app the web view can't open Google's popup (nor load its helper iframe),
+// so sign-in runs natively and the session is kept in IndexedDB.
+const native = Capacitor.isNativePlatform();
+const auth = native ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
 // Offline-first: reads/writes work without network and sync when back online.
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-void setPersistence(auth, browserLocalPersistence);
+if (!native) void setPersistence(auth, browserLocalPersistence);
 
 export interface CloudUser { uid: string; name: string; email: string; photo: string | null }
 const toUser = (u: User): CloudUser => ({ uid: u.uid, name: u.displayName ?? u.email ?? 'ผู้ใช้', email: u.email ?? '', photo: u.photoURL });
@@ -25,7 +30,20 @@ export function watchAuth(cb: (u: CloudUser | null) => void): () => void {
   return onAuthStateChanged(auth, (u) => cb(u ? toUser(u) : null));
 }
 
+const authError = (code: string) => Object.assign(new Error(code), { code });
+
 export async function signInGoogle(): Promise<void> {
+  if (native) {
+    if (!googleWebClientId) throw authError('auth/no-web-client-id');
+    await SocialLogin.initialize({ google: { webClientId: googleWebClientId } });
+    const res = await SocialLogin.login({ provider: 'google', options: {} }).catch((e: { code?: string }) => {
+      throw e.code === 'USER_CANCELLED' ? authError('auth/popup-closed-by-user') : e;
+    });
+    const idToken = (res.result as { idToken?: string | null }).idToken;
+    if (!idToken) throw authError('auth/missing-id-token');
+    await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+    return;
+  }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   // Popup only: redirect sign-in breaks on Safari/iOS for sites not hosted on the
@@ -36,6 +54,8 @@ export async function signInGoogle(): Promise<void> {
 /** Sign out and wipe the offline cache so the next person on this device can't read the data. */
 export async function signOutUser(): Promise<void> {
   await signOut(auth);
+  // Forget the Google account picked in the app, so the next sign-in asks again (and can switch account).
+  if (native) await SocialLogin.logout({ provider: 'google' }).catch(() => {});
   try { await terminate(db); await clearIndexedDbPersistence(db); } catch { /* best effort */ }
 }
 
