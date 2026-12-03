@@ -2,8 +2,8 @@
 // Data layout: users/{uid}/tasks/{taskId}, users/{uid}/private/settings { geminiKey }, users/{uid}/devices/{fcmToken}.
 import { initializeApp } from 'firebase/app';
 import {
-  GoogleAuthProvider, browserLocalPersistence, deleteUser, getAuth, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged,
-  reauthenticateWithCredential, reauthenticateWithPopup, setPersistence, signInWithCredential, signInWithPopup, signOut,
+  GoogleAuthProvider, deleteUser, getAuth, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged,
+  reauthenticateWithCredential, reauthenticateWithPopup, signInWithCredential, signInWithPopup, signOut,
   type User,
 } from 'firebase/auth';
 import { Capacitor } from '@capacitor/core';
@@ -19,10 +19,12 @@ const app = initializeApp(firebaseConfig!);
 // In the Android/iOS app the web view can't open Google's popup (nor load its helper iframe),
 // so sign-in runs natively and the session is kept in IndexedDB.
 const native = Capacitor.isNativePlatform();
+// Web: getAuth already keeps the session on this device (IndexedDB, localStorage fallback). Forcing
+// setPersistence(browserLocalPersistence) on every start moved the session between stores (delete, then write),
+// which could lose it if the page reloaded or another tab read in between: random sign-outs.
 const auth = native ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
 // Offline-first: reads/writes work without network and sync when back online.
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-if (!native) void setPersistence(auth, browserLocalPersistence);
 
 export interface CloudUser { uid: string; name: string; email: string; photo: string | null }
 const toUser = (u: User): CloudUser => ({ uid: u.uid, name: u.displayName ?? u.email ?? 'ผู้ใช้', email: u.email ?? '', photo: u.photoURL });
@@ -51,11 +53,11 @@ const googleProvider = () => {
   return provider;
 };
 
-export async function signInGoogle(): Promise<void> {
-  if (native) { await signInWithCredential(auth, await nativeGoogleCredential()); return; }
+export async function signInGoogle(): Promise<CloudUser> {
+  if (native) return toUser((await signInWithCredential(auth, await nativeGoogleCredential())).user);
   // Popup only: redirect sign-in breaks on Safari/iOS for sites not hosted on the
   // Firebase auth domain (cross-site storage is blocked), and GitHub Pages is one of them.
-  await signInWithPopup(auth, googleProvider());
+  return toUser((await signInWithPopup(auth, googleProvider())).user);
 }
 
 /** Sign out and wipe the offline cache so the next person on this device can't read the data. */

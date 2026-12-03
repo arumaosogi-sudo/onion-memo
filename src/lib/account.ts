@@ -30,37 +30,35 @@ export function useAccount() {
   const [cloud, setCloud] = useState<CloudModule | null>(null);
   const [checking, setChecking] = useState(hinted);
 
+  // Returning user: load Firebase at start. New sign-in: loaded by signIn(). Either way one auth listener
+  // then follows the session for as long as the app is open.
   useEffect(() => {
-    if (!hinted()) return;
-    let off = () => {};
-    loadCloud().then((m) => {
-      setCloud(m);
-      off = m.watchAuth((u) => {
-        setUser(u); rememberProfile(u); setChecking(false);
-        if (!u) setHint(false);
-      });
-    }).catch(() => setChecking(false));
-    return () => off();
+    if (hinted()) loadCloud().then(setCloud).catch(() => setChecking(false));
   }, []);
+  useEffect(() => {
+    if (!cloud) return;
+    return cloud.watchAuth((u) => {
+      setUser(u); setChecking(false);
+      if (u) rememberProfile(u);
+      // A null here can be a passing glitch (auth storage briefly unreadable, another tab mid-write). It used to
+      // clear the hint, so later starts never loaded Firebase and the user looked signed out for good.
+      // Now only an explicit sign-out or account delete clears it; the next start simply checks again.
+    });
+  }, [cloud]);
 
   const signIn = useCallback(async () => {
     // Use the already-loaded module synchronously so the popup is opened in the same tap.
     const m = loaded ?? (await loadCloud());
+    const u = await m.signInGoogle();
     setHint(true);
-    try {
-      await m.signInGoogle();
-    } catch (e) {
-      setHint(false);
-      throw e;
-    }
+    rememberProfile(u);
+    setUser(u);
     setCloud(m);
-    return new Promise<void>((resolve) => {
-      const off = m.watchAuth((u) => { if (u) { setUser(u); rememberProfile(u); off(); resolve(); } });
-    });
   }, []);
 
   const signOut = useCallback(async () => {
-    if (cloud) await cloud.signOutUser();
+    const m = cloud ?? (await loadCloud());
+    await m.signOutUser();
     setHint(false);
     rememberProfile(null);
     setUser(null);
@@ -69,8 +67,7 @@ export function useAccount() {
   }, [cloud]);
 
   const deleteAccount = useCallback(async () => {
-    if (!cloud) return;
-    await cloud.deleteAccount();
+    await (cloud ?? (await loadCloud())).deleteAccount();
     setHint(false);
     rememberProfile(null);
     try { localStorage.removeItem('stt.pushToken'); } catch { /* storage blocked */ }
