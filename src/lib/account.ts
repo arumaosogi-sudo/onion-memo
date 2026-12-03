@@ -68,5 +68,14 @@ export function useAccount() {
     location.reload();
   }, [cloud]);
 
-  return { enabled: cloudEnabled, user, cloud, checking, signIn, signOut };
+  const deleteAccount = useCallback(async () => {
+    if (!cloud) return;
+    await cloud.deleteAccount();
+    setHint(false);
+    rememberProfile(null);
+    try { localStorage.removeItem('stt.pushToken'); } catch { /* storage blocked */ }
+    location.reload();
+  }, [cloud]);
+
+  return { enabled: cloudEnabled, user, cloud, checking, signIn, signOut, deleteAccount };
 }

@@ -245,6 +245,7 @@ export default function App() {
           onToast={(m, err) => showToast(err ? 'error' : 'success', m)}
           onSignIn={account.signIn}
           onSignOut={async () => { await account.signOut(); setAccountOpen(false); showToast('success', 'ออกจากระบบแล้ว'); }}
+          onDeleteAccount={account.deleteAccount}
           onOpenAi={() => { setAccountOpen(false); setAiSettings(true); }}
           onClose={() => setAccountOpen(false)} />
       )}
