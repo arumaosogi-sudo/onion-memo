@@ -1,5 +1,5 @@
 // Firebase Auth (Google) + Firestore sync. Loaded lazily so device-only users don't download it.
-// Data layout: users/{uid}/tasks/{taskId}, users/{uid}/private/settings { geminiKey }, users/{uid}/devices/{fcmToken}.
+// Data layout: users/{uid}/tasks/{taskId}, users/{uid}/private/settings { geminiKey, notifyHour }, users/{uid}/devices/{fcmToken}.
 import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider, deleteUser, getAuth, onAuthStateChanged, reauthenticateWithPopup, signInWithPopup, signOut,
@@ -101,6 +101,15 @@ export async function getCloudGeminiKey(uid: string): Promise<string | null> {
   return typeof k === 'string' ? k : null;
 }
 export const setCloudGeminiKey = (uid: string, key: string) => setDoc(settingsRef(uid), { geminiKey: key }, { merge: true });
+
+/** Hour (0–23, Bangkok time) of the daily due-soon push, same for all the user's devices.
+ *  Read hourly by scripts/notify.mjs, which uses the same default. */
+export const NOTIFY_HOUR_DEFAULT = 8;
+export async function getNotifyHour(uid: string): Promise<number> {
+  const h = (await getDoc(settingsRef(uid))).data()?.notifyHour;
+  return Number.isInteger(h) && h >= 0 && h <= 23 ? h : NOTIFY_HOUR_DEFAULT;
+}
+export const setNotifyHour = (uid: string, hour: number) => setDoc(settingsRef(uid), { notifyHour: hour }, { merge: true });
 
 // Push devices: users/{uid}/devices/{fcmToken} (read by the daily sender in scripts/notify.mjs).
 export const saveDevice = (uid: string, token: string) =>

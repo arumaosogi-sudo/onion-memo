@@ -97,18 +97,21 @@ export function AccountPanel({ enabled, user, cloud, taskCount, onSignIn, onSign
   );
 }
 
-const PUSH_TEXT: Record<PushState, string> = {
-  on: 'เปิดอยู่บนเครื่องนี้ · แจ้งงานสีแดงทุกวัน 08:00',
-  off: 'แจ้งงานที่ต้องส่งวันนี้หรือภายใน 3 วัน ทุกวัน 08:00',
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+const pushText = (state: PushState, hour: number): string => ({
+  on: `เปิดอยู่บนเครื่องนี้ · แจ้งงานสีแดงทุกวัน ${hh(hour)}`,
+  off: `แจ้งงานที่ต้องส่งวันนี้หรือภายใน 3 วัน ทุกวัน ${hh(hour)}`,
   denied: 'การแจ้งเตือนของ Onion Memo ถูกปิดอยู่ เปิดได้ในการตั้งค่าของเครื่องหรือเบราว์เซอร์',
   'needs-install': 'บน iPad/iPhone: แตะปุ่มแชร์ → “เพิ่มลงหน้าจอโฮม” แล้วเปิด Onion Memo จากไอคอนนั้น จึงจะเปิดแจ้งเตือนได้',
   unsupported: 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน',
-};
+})[state];
 
 function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; onToast: (m: string, error?: boolean) => void }) {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hour, setHour] = useState(cloud.NOTIFY_HOUR_DEFAULT);
   useEffect(() => { cloud.loadPush().then((p) => p.pushState()).then(setState).catch(() => setState('unsupported')); }, [cloud]);
+  useEffect(() => { cloud.getNotifyHour(uid).then(setHour).catch(() => {}); }, [cloud, uid]);
 
   const toggle = async () => {
     setBusy(true);
@@ -120,11 +123,18 @@ function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; o
       } else {
         const s = await p.enablePush((t) => cloud.saveDevice(uid, t));
         setState(s);
-        if (s === 'on') onToast('เปิดการแจ้งเตือนแล้ว · จะแจ้งงานใกล้ส่งทุกวัน 08:00');
+        if (s === 'on') onToast(`เปิดการแจ้งเตือนแล้ว · จะแจ้งงานใกล้ส่งทุกวัน ${hh(hour)}`);
       }
     } catch {
       onToast('เปิดการแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง', true);
     } finally { setBusy(false); }
+  };
+
+  const pickHour = (h: number) => {
+    const before = hour;
+    setHour(h);
+    cloud.setNotifyHour(uid, h).then(() => onToast(`จะแจ้งเตือนทุกวันเวลา ${hh(h)} (ทุกเครื่องในบัญชีนี้)`))
+      .catch(() => { setHour(before); onToast('บันทึกเวลาแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง', true); });
   };
 
   const canToggle = state === 'on' || state === 'off';
@@ -133,7 +143,16 @@ function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; o
       <span className="bell" aria-hidden="true">🔔</span>
       <span className="grow">
         <span className="row-title">แจ้งเตือนงานใกล้ส่ง</span>
-        <span className="t-xs">{state ? PUSH_TEXT[state] : 'กำลังตรวจสอบ…'}</span>
+        <span className="t-xs">{state ? pushText(state, hour) : 'กำลังตรวจสอบ…'}</span>
+        {canToggle && (
+          <label className="t-xs hour-pick">
+            เวลาแจ้งเตือน{' '}
+            <select value={hour} onChange={(e) => pickHour(Number(e.target.value))}>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hh(h)}</option>)}
+            </select>
+            {' '}น. (เวลาไทย)
+          </label>
+        )}
       </span>
       {canToggle && (
         <button className={`btn sm ${state === 'on' ? 'g' : 'p'}`} disabled={busy} onClick={toggle} aria-pressed={state === 'on'}>

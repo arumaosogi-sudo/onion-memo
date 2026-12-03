@@ -1,5 +1,6 @@
-// Daily push sender (run by .github/workflows/notify.yml at 08:00 Asia/Bangkok).
-// For every user: tasks not done and due today or within 3 days ("red") -> one push to each device.
+// Daily push sender, run every hour by .github/workflows/notify.yml.
+// For every user whose chosen hour (users/{uid}/private/settings.notifyHour, Bangkok time, default 08) is
+// this hour: tasks not done and due today or within 3 days ("red") -> one push to each device.
 // Needs the FIREBASE_SERVICE_ACCOUNT secret (service account JSON).
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -11,14 +12,20 @@ initializeApp({ credential: cert(sa) });
 const db = getFirestore();
 const fcm = getMessaging();
 const DRY = process.env.DRY_RUN === '1';
+const FORCE = process.env.FORCE === '1'; // manual test: everyone now, whatever hour they chose
+const NOTIFY_HOUR_DEFAULT = 8; // same default as src/lib/cloud.ts
 
 const bkkToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date()); // YYYY-MM-DD
 const dayDiff = (iso) => Math.round((Date.UTC(...iso.split('-').map((n, i) => (i === 1 ? n - 1 : +n))) -
   Date.UTC(...bkkToday.split('-').map((n, i) => (i === 1 ? n - 1 : +n)))) / 86_400_000);
+const bkkHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+const hourOf = (s) => (Number.isInteger(s?.notifyHour) && s.notifyHour >= 0 && s.notifyHour <= 23 ? s.notifyHour : NOTIFY_HOUR_DEFAULT);
 const label = (d) => (d === 0 ? 'วันนี้' : `เหลือ ${d} วัน`);
 
 let users = 0, sent = 0, failed = 0, pruned = 0;
 for (const userRef of await db.collection('users').listDocuments()) {
+  // Hour first: one small read per user per run; tasks are only read at the user's hour.
+  if (!FORCE && hourOf((await userRef.collection('private').doc('settings').get()).data()) !== bkkHour) continue;
   const tasksSnap = await userRef.collection('tasks').where('doneAt', '==', null).get();
   const red = tasksSnap.docs.map((d) => d.data())
     .filter((t) => typeof t.due === 'string')
@@ -51,4 +58,4 @@ for (const userRef of await db.collection('users').listDocuments()) {
     }
   }));
 }
-console.log(`date=${bkkToday} users=${users} sent=${sent} failed=${failed} pruned=${pruned}`);
+console.log(`date=${bkkToday} hour=${bkkHour}${FORCE ? ' (force)' : ''} users=${users} sent=${sent} failed=${failed} pruned=${pruned}`);
