@@ -2,27 +2,21 @@
 // Data layout: users/{uid}/tasks/{taskId}, users/{uid}/private/settings { geminiKey }, users/{uid}/devices/{fcmToken}.
 import { initializeApp } from 'firebase/app';
 import {
-  GoogleAuthProvider, deleteUser, getAuth, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged,
-  reauthenticateWithCredential, reauthenticateWithPopup, signInWithCredential, signInWithPopup, signOut,
+  GoogleAuthProvider, deleteUser, getAuth, onAuthStateChanged, reauthenticateWithPopup, signInWithPopup, signOut,
   type User,
 } from 'firebase/auth';
-import { Capacitor } from '@capacitor/core';
-import { SocialLogin } from '@capgo/capacitor-social-login';
 import {
   clearIndexedDbPersistence, collection, deleteDoc, doc, getDoc, getDocsFromServer, initializeFirestore, terminate, onSnapshot,
   persistentLocalCache, persistentMultipleTabManager, setDoc, writeBatch, type DocumentReference,
 } from 'firebase/firestore';
-import { firebaseConfig, googleWebClientId } from './firebase-config';
+import { firebaseConfig } from './firebase-config';
 import type { Task } from './store';
 
 const app = initializeApp(firebaseConfig!);
-// In the Android/iOS app the web view can't open Google's popup (nor load its helper iframe),
-// so sign-in runs natively and the session is kept in IndexedDB.
-const native = Capacitor.isNativePlatform();
-// Web: getAuth already keeps the session on this device (IndexedDB, localStorage fallback). Forcing
+// getAuth already keeps the session on this device (IndexedDB, localStorage fallback). Forcing
 // setPersistence(browserLocalPersistence) on every start moved the session between stores (delete, then write),
 // which could lose it if the page reloaded or another tab read in between: random sign-outs.
-const auth = native ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
+const auth = getAuth(app);
 // Offline-first: reads/writes work without network and sync when back online.
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
@@ -35,18 +29,6 @@ export function watchAuth(cb: (u: CloudUser | null) => void): () => void {
 
 const authError = (code: string) => Object.assign(new Error(code), { code });
 
-/** Native app: Google account picker → Firebase credential. */
-async function nativeGoogleCredential() {
-  if (!googleWebClientId) throw authError('auth/no-web-client-id');
-  await SocialLogin.initialize({ google: { webClientId: googleWebClientId } });
-  const res = await SocialLogin.login({ provider: 'google', options: {} }).catch((e: { code?: string }) => {
-    throw e.code === 'USER_CANCELLED' ? authError('auth/popup-closed-by-user') : e;
-  });
-  const idToken = (res.result as { idToken?: string | null }).idToken;
-  if (!idToken) throw authError('auth/missing-id-token');
-  return GoogleAuthProvider.credential(idToken);
-}
-
 const googleProvider = () => {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
@@ -54,7 +36,6 @@ const googleProvider = () => {
 };
 
 export async function signInGoogle(): Promise<CloudUser> {
-  if (native) return toUser((await signInWithCredential(auth, await nativeGoogleCredential())).user);
   // Popup only: redirect sign-in breaks on Safari/iOS for sites not hosted on the
   // Firebase auth domain (cross-site storage is blocked), and GitHub Pages is one of them.
   return toUser((await signInWithPopup(auth, googleProvider())).user);
@@ -63,8 +44,6 @@ export async function signInGoogle(): Promise<CloudUser> {
 /** Sign out and wipe the offline cache so the next person on this device can't read the data. */
 export async function signOutUser(): Promise<void> {
   await signOut(auth);
-  // Forget the Google account picked in the app, so the next sign-in asks again (and can switch account).
-  if (native) await SocialLogin.logout({ provider: 'google' }).catch(() => {});
   try { await terminate(db); await clearIndexedDbPersistence(db); } catch { /* best effort */ }
 }
 
@@ -97,7 +76,7 @@ async function removeRefs(refs: DocumentReference[]): Promise<void> {
 export const removeAll = (uid: string, ids: string[]) => removeRefs(ids.map((id) => doc(db, 'users', uid, 'tasks', id)));
 
 /**
- * Delete the account (store rules: users must be able to do this in the app): confirm who it is with Google
+ * Delete the account (users can remove all their data themselves): confirm who it is with Google
  * again (Firebase only deletes a user who signed in recently), then delete every doc under users/{uid},
  * then the Auth user, then this device's offline cache. Needs a connection: deletes must reach the server.
  */
@@ -106,14 +85,12 @@ export async function deleteAccount(): Promise<void> {
   if (!user) throw authError('auth/no-current-user');
   if (!navigator.onLine) throw authError('auth/network-request-failed');
   // Reauth first, so a cancelled picker leaves the account untouched (and a different Google account is refused).
-  if (native) await reauthenticateWithCredential(user, await nativeGoogleCredential());
-  else await reauthenticateWithPopup(user, googleProvider());
+  await reauthenticateWithPopup(user, googleProvider());
   for (const name of ['tasks', 'devices', 'private']) {
     const snap = await getDocsFromServer(collection(db, 'users', user.uid, name));
     await removeRefs(snap.docs.map((d) => d.ref));
   }
   await deleteUser(user);
-  if (native) await SocialLogin.logout({ provider: 'google' }).catch(() => {});
   try { await terminate(db); await clearIndexedDbPersistence(db); } catch { /* best effort */ }
 }
 
