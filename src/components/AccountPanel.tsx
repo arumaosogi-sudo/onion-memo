@@ -137,6 +137,11 @@ function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; o
       .catch(() => { setHour(before); onToast('บันทึกเวลาแจ้งเตือนไม่สำเร็จ ลองใหม่อีกครั้ง', true); });
   };
 
+  const test = async () => {
+    try { await (await cloud.loadPush()).testNotification(); onToast('ส่งแจ้งเตือนทดสอบบนเครื่องนี้แล้ว · ถ้าไม่เห็น ให้เปิดการแจ้งเตือนของเบราว์เซอร์/แอปในตั้งค่าเครื่อง'); }
+    catch { onToast('แสดงแจ้งเตือนทดสอบไม่ได้ ลองปิดแล้วเปิดแจ้งเตือนใหม่', true); }
+  };
+
   const canToggle = state === 'on' || state === 'off';
   return (
     <div className="setting-row notify">
@@ -153,6 +158,7 @@ function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; o
             {' '}น. (เวลาไทย)
           </label>
         )}
+        {state === 'on' && <button type="button" className="link" onClick={test}>ทดสอบแจ้งเตือนบนเครื่องนี้</button>}
       </span>
       {canToggle && (
         <button className={`btn sm ${state === 'on' ? 'g' : 'p'}`} disabled={busy} onClick={toggle} aria-pressed={state === 'on'}>

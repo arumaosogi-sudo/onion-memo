@@ -19,6 +19,11 @@ const bkkToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).
 const dayDiff = (iso) => Math.round((Date.UTC(...iso.split('-').map((n, i) => (i === 1 ? n - 1 : +n))) -
   Date.UTC(...bkkToday.split('-').map((n, i) => (i === 1 ? n - 1 : +n)))) / 86_400_000);
 const bkkHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+// Per-device lines in the (public) Actions log: browser family, last 6 token chars, FCM result. No uid/token.
+const browserOf = (ua = '') => (/; wv\)/.test(ua) ? 'Android WebView (old Android app)' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+  : /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'other')
+  + (/Mobile|Android/.test(ua) ? ' (mobile)' : '');
+const deviceLine = (d, result) => `  - ${browserOf(d.get('ua'))}, token …${d.id.slice(-6)}, saved ${new Date(d.get('updatedAt') || 0).toISOString().slice(0, 10)}: ${result}`;
 const label = (d) => (d === 0 ? 'วันนี้' : `เหลือ ${d} วัน`);
 
 let users = 0, sent = 0, failed = 0, pruned = 0;
@@ -44,7 +49,11 @@ for (const userRef of await db.collection('users').listDocuments()) {
   const title = red.some((t) => t.days === 0) ? `วันนี้มีงานต้องส่ง · ใกล้ส่ง ${red.length} งาน` : `งานใกล้ส่ง ${red.length} งาน`;
   const lines = red.slice(0, 4).map((t) => `${t.starred ? '★ ' : ''}${t.title} (${label(t.days)})`);
   const body = lines.join('\n') + (red.length > 4 ? `\nและอีก ${red.length - 4} งาน` : '');
-  if (DRY) { console.log(`[dry] ${userRef.id}: ${devices.length} device(s) · ${title}`); continue; }
+  if (DRY) {
+    console.log(`[dry] ${userRef.id.slice(0, 4)}…: ${devices.length} device(s) · ${title}`);
+    devices.forEach((d) => console.log(deviceLine(d, 'would send')));
+    continue;
+  }
 
   const tokens = devices.map((d) => d.id);
   const res = await fcm.sendEachForMulticast({
@@ -53,6 +62,8 @@ for (const userRef of await db.collection('users').listDocuments()) {
     webpush: { headers: { Urgency: 'high', TTL: String(12 * 3600) } },
   });
   sent += res.successCount; failed += res.failureCount;
+  console.log(`${userRef.id.slice(0, 4)}…: ${devices.length} device(s)`);
+  res.responses.forEach((r, i) => console.log(deviceLine(devices[i], r.success ? 'accepted by FCM' : r.error?.code)));
   // Remove tokens of uninstalled/expired devices.
   await Promise.all(res.responses.map((r, i) => {
     const code = r.error?.code ?? '';
