@@ -2,7 +2,7 @@
 // - Device opt-in: register the FCM service worker, get a token, store it under users/{uid}/devices.
 // - The daily 08:00 (Asia/Bangkok) sender is .github/workflows/notify.yml + scripts/notify.mjs.
 // Lazy-loaded together with Firebase (see account.ts).
-import { getMessaging, getToken, deleteToken, isSupported, onMessage } from 'firebase/messaging';
+import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { getApp } from 'firebase/app';
 import { isIOS, isStandalone } from './reminders';
 
@@ -40,22 +40,4 @@ export async function disablePush(remove: (token: string) => Promise<void>): Pro
   try { await deleteToken(getMessaging(getApp())); } catch { /* already gone */ }
   if (token) await remove(token).catch(() => {});
   localStorage.removeItem(TOKEN_KEY);
-}
-
-const ICON = `${import.meta.env.BASE_URL}icon-192.png`;
-// renotify: a notification with the tag of one still in the tray replaces it silently (no sound, no pop-up),
-// so a second push the same day looked like nothing happened.
-const show = async (title: string, body: string, tag: string) => {
-  const reg = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
-  if (!reg) throw new Error('no service worker');
-  await reg.showNotification(title, { body, icon: ICON, badge: ICON, tag, renotify: true } as NotificationOptions);
-};
-
-/** Show pushes that arrive while the app is in the foreground as normal notifications. */
-export function listenForeground(): () => void {
-  return onMessage(getMessaging(getApp()), (p) => {
-    if (Notification.permission !== 'granted') return;
-    const d = p.data ?? {};
-    void show(d.title ?? 'Onion Memo', d.body ?? '', d.tag ?? 'onion-memo-due').catch(() => {});
-  });
 }

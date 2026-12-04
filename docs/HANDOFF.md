@@ -89,7 +89,7 @@ src/
     firebase-config.ts    Firebase web config
     account.ts            useAccount(): โหลด Firebase แบบ lazy, cache โปรไฟล์, signIn/signOut
     cloud.ts              Auth + Firestore (tasks, settings, devices)
-    push.ts               เปิด/ปิด FCM บนเครื่อง, foreground messages
+    push.ts               เปิด/ปิด FCM บนเครื่อง (แสดงแจ้งเตือนทำใน public/firebase-messaging-sw.js เสมอ ทั้งตอนเปิดและปิดแอป)
     reminders.ts          แจ้งเตือนในแอป, ตรวจ iOS/standalone
   components/
     Home.tsx              AlertStrip, Composer, TaskCard

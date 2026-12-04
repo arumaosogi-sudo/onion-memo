@@ -1,31 +1,23 @@
-/* Onion Memo push service worker (Firebase Cloud Messaging).
-   Shows the daily 08:00 reminder even when the app is closed. */
-importScripts('https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging-compat.js');
-
-firebase.initializeApp({
-  apiKey: 'AIzaSyCOounY1yaM-2sYk5_7Ta10WKRNFsx5opY',
-  authDomain: 'onion-memo-fbbe4.firebaseapp.com',
-  projectId: 'onion-memo-fbbe4',
-  storageBucket: 'onion-memo-fbbe4.firebasestorage.app',
-  messagingSenderId: '736297519543',
-  appId: '1:736297519543:web:e9bed70bfd60d1780c4032',
-});
-
-const messaging = firebase.messaging();
+/* Onion Memo service worker: the daily push (Firebase Cloud Messaging) and the offline app shell.
+   The file keeps its old name: push subscriptions belong to this registration. */
 const scopeUrl = self.registration.scope; // e.g. https://arumaosogi-sudo.github.io/onion-memo/
 
-// Data-only messages: we render the notification ourselves so icon/link use the right base path.
-messaging.onBackgroundMessage((payload) => {
-  const d = payload.data || {};
-  return self.registration.showNotification(d.title || 'Onion Memo', {
+// FCM pushes are plain Web Push messages: {"data": {title, body, tag}, "from": ..., ...}.
+// Shown here, always, instead of through Firebase's service-worker SDK: that SDK hands a push to the page
+// when it thinks a tab is visible, and Samsung Internet keeps background tabs looking visible, so pushes
+// went to a frozen page and were never shown. No importScripts from gstatic either.
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch { /* not JSON: show the default text */ }
+  const d = msg.data || msg.notification || {};
+  event.waitUntil(self.registration.showNotification(d.title || 'Onion Memo', {
     body: d.body || '',
     icon: scopeUrl + 'icon-192.png',
     badge: scopeUrl + 'icon-192.png',
     tag: d.tag || 'onion-memo-due',
     renotify: true,
     data: { url: scopeUrl + (d.path || '') },
-  });
+  }));
 });
 
 self.addEventListener('notificationclick', (event) => {
