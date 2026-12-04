@@ -2,7 +2,10 @@ name: Daily due-soon push (each user's chosen hour)
 
 on:
   schedule:
-    - cron: '0 * * * *'   # every hour; notify.mjs sends to users whose chosen Bangkok hour is now (GitHub may start a few minutes late)
+    # Fallback only: GitHub starts scheduled runs hours late or skips them (seen Dec 2026), so a free external
+    # cron should call workflow_dispatch every hour (see docs/HANDOFF.md). Minute 17 avoids the top-of-hour rush.
+    # notify.mjs sends each user's push at the first run from their chosen hour on, once a day.
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -16,6 +19,11 @@ on:
 
 permissions:
   contents: read
+
+# Hourly external trigger + this schedule may overlap: run one at a time so nobody gets two pushes.
+concurrency:
+  group: notify
+  cancel-in-progress: false
 
 jobs:
   notify:

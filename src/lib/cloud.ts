@@ -103,7 +103,7 @@ export async function getCloudGeminiKey(uid: string): Promise<string | null> {
 export const setCloudGeminiKey = (uid: string, key: string) => setDoc(settingsRef(uid), { geminiKey: key }, { merge: true });
 
 /** Hour (0–23, Bangkok time) of the daily due-soon push, same for all the user's devices.
- *  Read hourly by scripts/notify.mjs, which uses the same default. */
+ *  Read by scripts/notify.mjs; same default as scripts/notify-time.mjs. */
 export const NOTIFY_HOUR_DEFAULT = 8;
 export async function getNotifyHour(uid: string): Promise<number> {
   const h = (await getDoc(settingsRef(uid))).data()?.notifyHour;
