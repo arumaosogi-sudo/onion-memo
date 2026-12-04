@@ -66,17 +66,14 @@ export default function App() {
     }).catch(() => {});
   }, [account.cloud, uid]);
 
-  // Daily reminder while the app is open (if notifications are allowed); pushes arrive at the chosen hour otherwise.
+  // Daily reminder while the app is open (if notifications are allowed); pushes arrive at 08:00 otherwise.
   useEffect(() => { if (!loading) void localDailyReminder(tasks, now); }, [tasks, loading, now]);
-  // Show pushes that arrive while the app is open: Firebase hands those to the page, not to the system tray.
-  // Always listen (not only if permission was granted at start): turning push on later left no listener,
-  // so a push arriving with the app open vanished.
+  // Show pushes that arrive while the app is in the foreground.
   useEffect(() => {
-    if (!account.cloud || !uid || !('Notification' in window)) return;
+    if (!account.cloud || !uid || !('Notification' in window) || Notification.permission !== 'granted') return;
     let off = () => {};
-    let stopped = false;
-    account.cloud.loadPush().then((p) => { if (!stopped) off = p.listenForeground(); }).catch(() => {});
-    return () => { stopped = true; off(); };
+    account.cloud.loadPush().then((p) => { off = p.listenForeground(); }).catch(() => {});
+    return () => off();
   }, [account.cloud, uid]);
 
   // Keep "today" fresh (crossing midnight changes every badge, the hour changes the greeting).
