@@ -122,7 +122,11 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 - **เว็บ**: push เข้า `main` → GitHub Actions `pages.yml` build + deploy เอง (~1–2 นาที)
 - **Firestore rules**: แก้ `firestore.rules` แล้ว `npx firebase-tools deploy --only firestore:rules --project onion-memo-fbbe4`
 - **ทดสอบแจ้งเตือน**: GitHub → Actions → "notify" → Run workflow (ติ๊ก `dry_run` = ดูเฉยๆ ไม่ส่ง) ดู log `date= users= sent= failed= pruned=`
-- **เวลาแจ้งเตือน**: ผู้ใช้เลือกเองในแอป (`notifyHour` ใน settings) ค่าเริ่มต้นอยู่ที่ `NOTIFY_HOUR_DEFAULT` ทั้งใน `cloud.ts` และ `notify.mjs` (ต้องตรงกัน); รันเองจาก Actions ต้องติ๊ก `force` ถึงจะส่งทุกคนทันที
+- **เวลาแจ้งเตือน**: ผู้ใช้เลือกเองในแอป (`notifyHour` ใน settings) ค่าเริ่มต้นอยู่ที่ `NOTIFY_HOUR_DEFAULT` ทั้งใน `cloud.ts` และ `scripts/notify-time.mjs` (ต้องตรงกัน); ส่งวันละครั้งที่รอบแรกตั้งแต่ชั่วโมงนั้น (`lastNotified` กันส่งซ้ำ) รันเองจาก Actions ต้องติ๊ก `force` ถึงจะส่งทุกคนทันที
+- **ตัวสั่งรันทุกชั่วโมง (สำคัญ)**: cron ของ GitHub เองช้าหลายชั่วโมง/ข้ามรอบ (ธ.ค. 2569 ไม่รันเลย 21 ชม.) จึงใช้ cron-job.org (ฟรี) เรียก workflow_dispatch แทน, cron ใน `notify.yml` เป็นแค่สำรอง
+  1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate: Repository access = เฉพาะ `onion-memo`, Permissions → Actions = Read and write (ต่ออายุก่อนหมด)
+  2. cron-job.org → Create cronjob: URL `https://api.github.com/repos/arumaosogi-sudo/onion-memo/actions/workflows/notify.yml/dispatches`, ทุกชั่วโมง นาทีที่ 0, เขตเวลา Asia/Bangkok
+  3. Advanced: Method `POST`, Headers `Accept: application/vnd.github+json`, `Authorization: Bearer <token>`, `X-GitHub-Api-Version: 2022-11-28`, Body `{"ref":"main"}` → กด Test ได้ 204 = ใช้ได้ (Actions จะมีรัน "workflow_dispatch" ขึ้น)
 - **เปลี่ยนเงื่อนไขแจ้งเตือน**: แก้ช่วงวันใน `scripts/notify.mjs`
 - Firebase Console → Authentication → Settings → Authorized domains ต้องมี `arumaosogi-sudo.github.io` (มีแล้ว)
 - โปรเจกต์ Vercel เก่ายังไม่ได้ลบ (ตั้งใจเก็บไว้) ไม่ได้ใช้แล้ว ลบได้ภายหลังที่ vercel.com

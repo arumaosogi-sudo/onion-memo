@@ -1,10 +1,11 @@
 // Daily push sender, run every hour by .github/workflows/notify.yml.
-// For every user whose chosen hour (users/{uid}/private/settings.notifyHour, Bangkok time, default 08) is
-// this hour: tasks not done and due today or within 3 days ("red") -> one push to each device.
+// Once a day per user, at the first run from their chosen hour on (users/{uid}/private/settings.notifyHour,
+// Bangkok time, default 08): tasks not done and due today or within 3 days ("red") -> one push to each device.
 // Needs the FIREBASE_SERVICE_ACCOUNT secret (service account JSON).
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
+import { isDue } from './notify-time.mjs';
 
 const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
 if (!sa.project_id) { console.error('Missing FIREBASE_SERVICE_ACCOUNT'); process.exit(1); }
@@ -13,19 +14,22 @@ const db = getFirestore();
 const fcm = getMessaging();
 const DRY = process.env.DRY_RUN === '1';
 const FORCE = process.env.FORCE === '1'; // manual test: everyone now, whatever hour they chose
-const NOTIFY_HOUR_DEFAULT = 8; // same default as src/lib/cloud.ts
 
 const bkkToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date()); // YYYY-MM-DD
 const dayDiff = (iso) => Math.round((Date.UTC(...iso.split('-').map((n, i) => (i === 1 ? n - 1 : +n))) -
   Date.UTC(...bkkToday.split('-').map((n, i) => (i === 1 ? n - 1 : +n)))) / 86_400_000);
 const bkkHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-const hourOf = (s) => (Number.isInteger(s?.notifyHour) && s.notifyHour >= 0 && s.notifyHour <= 23 ? s.notifyHour : NOTIFY_HOUR_DEFAULT);
 const label = (d) => (d === 0 ? 'วันนี้' : `เหลือ ${d} วัน`);
 
 let users = 0, sent = 0, failed = 0, pruned = 0;
 for (const userRef of await db.collection('users').listDocuments()) {
-  // Hour first: one small read per user per run; tasks are only read at the user's hour.
-  if (!FORCE && hourOf((await userRef.collection('private').doc('settings').get()).data()) !== bkkHour) continue;
+  // Settings first: one small read per user per run; tasks are only read once the day's push is due.
+  const settingsRef = userRef.collection('private').doc('settings');
+  if (!FORCE) {
+    if (!isDue((await settingsRef.get()).data(), bkkToday, bkkHour)) continue;
+    // Mark the day before sending: even with nothing red, later runs today skip this user.
+    if (!DRY) await settingsRef.set({ lastNotified: bkkToday }, { merge: true });
+  }
   const tasksSnap = await userRef.collection('tasks').where('doneAt', '==', null).get();
   const red = tasksSnap.docs.map((d) => d.data())
     .filter((t) => typeof t.due === 'string')
