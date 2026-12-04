@@ -138,8 +138,13 @@ function NotifyRow({ uid, cloud, onToast }: { uid: string; cloud: CloudModule; o
   };
 
   const test = async () => {
-    try { await (await cloud.loadPush()).testNotification(); onToast('ส่งแจ้งเตือนทดสอบบนเครื่องนี้แล้ว · ถ้าไม่เห็น ให้เปิดการแจ้งเตือนของเบราว์เซอร์/แอปในตั้งค่าเครื่อง'); }
-    catch { onToast('แสดงแจ้งเตือนทดสอบไม่ได้ ลองปิดแล้วเปิดแจ้งเตือนใหม่', true); }
+    try {
+      const r = await (await cloud.loadPush()).testNotification();
+      if (r.permission !== 'granted') onToast('เบราว์เซอร์ยังไม่อนุญาตแจ้งเตือนของเว็บนี้ ปิดแล้วเปิดแจ้งเตือนใหม่', true);
+      // The browser holds the notification; if it is not on screen, the phone hid it (Android notification category).
+      else if (r.listed) onToast('ส่งแจ้งเตือนทดสอบแล้ว · ถ้าไม่เห็นบนจอ แปลว่ามือถือซ่อนไว้: ตั้งค่า → แอป → เบราว์เซอร์ → การแจ้งเตือน → หมวดหมู่ เปิดหมวดของเว็บนี้');
+      else onToast('เบราว์เซอร์ไม่ยอมแสดงแจ้งเตือน ลองเปิดการแจ้งเตือนของเว็บนี้ในตั้งค่าของเบราว์เซอร์', true);
+    } catch { onToast('แสดงแจ้งเตือนทดสอบไม่ได้ ลองปิดแล้วเปิดแจ้งเตือนใหม่', true); }
   };
 
   const canToggle = state === 'on' || state === 'off';
