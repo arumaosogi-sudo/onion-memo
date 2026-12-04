@@ -68,7 +68,7 @@ git config user.email "6731503017@lamduan.mfu.ac.th"
   - เปิดได้แม้ออฟไลน์: `public/firebase-messaging-sw.js` (ตัวเดียวกับ push) แคชหน้าแอป (network ก่อน) และไฟล์ build `/assets/` (cache ก่อน) อ่านรายการไฟล์จาก `asset-manifest.json` ที่ `vite build` สร้าง ไฟล์ build เก่าถูกลบเอง; ลงทะเบียน SW ตอนเปิดแอป (`main.tsx`, เฉพาะ production)
   - หลัง deploy หน้าที่เปิดค้างไว้หาไฟล์เก่าไม่เจอ → รีโหลดเองครั้งเดียว (`vite:preloadError` ใน `main.tsx`)
   - ฟอนต์ Itim/Prompt มากับแอป (`@fontsource/*`) ไม่เรียก Google Fonts
-  - บัญชี → "ติดตั้งลงหน้าจอโฮม": Chrome/Edge/Samsung เปิดหน้าติดตั้งของระบบ, iPhone/iPad แสดงวิธีเพิ่มจาก Safari
+  - ไม่มีปุ่มติดตั้งในแอป (ตัดสินใจ 4 ธ.ค. 2569): บน Samsung การติดตั้งเป็นแอปแยกทำให้แจ้งเตือนไปที่แอปนั้นแล้วไม่แสดง ใช้ผ่านเบราว์เซอร์แจ้งเตือนขึ้นปกติ (iPhone/iPad ยังต้อง "เพิ่มลงหน้าจอโฮม" เองถึงจะรับแจ้งเตือนได้)
   - ทดสอบออฟไลน์: `npm run build && npm run preview` เปิดหน้าเว็บสองครั้ง แล้วปิด server แล้วรีโหลด
 - **Layout**: มือถือ (แถบล่าง), แท็บเล็ต ≥768px (แถบบน + ปฏิทินด้านข้าง), เดสก์ท็อป ≥1280px (แถบข้าง), รองรับจอ 320px
 
@@ -121,7 +121,7 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 
 - **เว็บ**: push เข้า `main` → GitHub Actions `pages.yml` build + deploy เอง (~1–2 นาที)
 - **Firestore rules**: แก้ `firestore.rules` แล้ว `npx firebase-tools deploy --only firestore:rules --project onion-memo-fbbe4`
-- **ทดสอบแจ้งเตือน**: GitHub → Actions → "notify" → Run workflow (ติ๊ก `dry_run` = ดูเฉยๆ ไม่ส่ง) ดู log `date= users= sent= failed= pruned=`
+- **ทดสอบแจ้งเตือน**: GitHub → Actions → "notify" → Run workflow (ติ๊ก `force` = ส่งทุกคนตอนนี้, `dry_run` = ดูเฉยๆ ไม่ส่ง) ดู log `date= users= sent= failed= pruned=` และบรรทัดรายเครื่อง (เบราว์เซอร์, token 6 ตัวท้าย, ผลจาก FCM)
 - **เวลาแจ้งเตือน**: ผู้ใช้เลือกเองในแอป (`notifyHour` ใน settings) ค่าเริ่มต้นอยู่ที่ `NOTIFY_HOUR_DEFAULT` ทั้งใน `cloud.ts` และ `scripts/notify-time.mjs` (ต้องตรงกัน); ส่งวันละครั้งที่รอบแรกตั้งแต่ชั่วโมงนั้น (`lastNotified` กันส่งซ้ำ) รันเองจาก Actions ต้องติ๊ก `force` ถึงจะส่งทุกคนทันที
 - **ตัวสั่งรันทุกชั่วโมง (สำคัญ)**: cron ของ GitHub เองช้าหลายชั่วโมง/ข้ามรอบ (ธ.ค. 2569 ไม่รันเลย 21 ชม.) จึงใช้ cron-job.org (ฟรี) เรียก workflow_dispatch แทน, cron ใน `notify.yml` เป็นแค่สำรอง
   1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate: Repository access = เฉพาะ `onion-memo`, Permissions → Actions = Read and write (ต่ออายุก่อนหมด)
