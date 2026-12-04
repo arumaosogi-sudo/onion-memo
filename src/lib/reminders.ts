@@ -22,14 +22,15 @@ export function reminderText(list: Task[], now = new Date()): string {
 export async function localDailyReminder(tasks: Task[], now = new Date()): Promise<void> {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const today = toISODate(now);
-  try { if (localStorage.getItem(LOCAL_KEY) === today) return; } catch { return; }
+  // A device with push on gets the daily push; this older in-app reminder used the push's tag and, shown first,
+  // took its place in the tray so the real push only replaced it silently. Only devices without push use it now.
+  try { if (localStorage.getItem(LOCAL_KEY) === today || localStorage.getItem('stt.pushToken')) return; } catch { return; }
   const list = dueSoon(tasks, now);
   if (!list.length) return;
   const reg = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL);
   if (!reg) return;
   await reg.showNotification(`งานใกล้ส่ง ${list.length} งาน`, {
-    // Same tag as the 08:00 push (scripts/notify.mjs) so opening the app replaces it instead of stacking a second one.
-    body: reminderText(list, now), icon: `${import.meta.env.BASE_URL}icon-192.png`, tag: `due-${today}`,
+    body: reminderText(list, now), icon: `${import.meta.env.BASE_URL}icon-192.png`, tag: `local-due-${today}`,
   });
   try { localStorage.setItem(LOCAL_KEY, today); } catch { /* storage blocked */ }
 }
