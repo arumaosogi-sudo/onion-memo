@@ -42,11 +42,21 @@ export async function disablePush(remove: (token: string) => Promise<void>): Pro
   localStorage.removeItem(TOKEN_KEY);
 }
 
+const show = async (title: string, body: string, tag: string) => {
+  const reg = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+  if (!reg) throw new Error('no service worker');
+  await reg.showNotification(title, { body, icon: `${import.meta.env.BASE_URL}icon-192.png`, tag });
+};
+
 /** Show pushes that arrive while the app is in the foreground as normal notifications. */
 export function listenForeground(): () => void {
-  return onMessage(getMessaging(getApp()), async (p) => {
-    const reg = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+  return onMessage(getMessaging(getApp()), (p) => {
+    if (Notification.permission !== 'granted') return;
     const d = p.data ?? {};
-    reg?.showNotification(d.title ?? 'Onion Memo', { body: d.body ?? '', icon: `${import.meta.env.BASE_URL}icon-192.png`, tag: d.tag ?? 'onion-memo-due' });
+    void show(d.title ?? 'Onion Memo', d.body ?? '', d.tag ?? 'onion-memo-due').catch(() => {});
   });
 }
+
+/** Test button: a notification drawn on this device only (no server). If it does not appear, the phone or
+ *  browser is blocking Onion Memo's notifications; if it does, look at the push side instead. */
+export const testNotification = () => show('ทดสอบแจ้งเตือน · Onion Memo', 'ถ้าเห็นข้อความนี้ เครื่องนี้แสดงแจ้งเตือนของ Onion Memo ได้', 'onion-memo-test');
