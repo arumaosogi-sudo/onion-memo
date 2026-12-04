@@ -42,20 +42,11 @@ export async function disablePush(remove: (token: string) => Promise<void>): Pro
   localStorage.removeItem(TOKEN_KEY);
 }
 
-const ICON = `${import.meta.env.BASE_URL}icon-192.png`;
-// renotify: a notification with the tag of one still in the tray replaces it silently (no sound, no pop-up),
-// so a second push the same day looked like nothing happened.
-const show = async (title: string, body: string, tag: string) => {
-  const reg = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
-  if (!reg) throw new Error('no service worker');
-  await reg.showNotification(title, { body, icon: ICON, badge: ICON, tag, renotify: true } as NotificationOptions);
-};
-
 /** Show pushes that arrive while the app is in the foreground as normal notifications. */
 export function listenForeground(): () => void {
-  return onMessage(getMessaging(getApp()), (p) => {
-    if (Notification.permission !== 'granted') return;
+  return onMessage(getMessaging(getApp()), async (p) => {
+    const reg = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
     const d = p.data ?? {};
-    void show(d.title ?? 'Onion Memo', d.body ?? '', d.tag ?? 'onion-memo-due').catch(() => {});
+    reg?.showNotification(d.title ?? 'Onion Memo', { body: d.body ?? '', icon: `${import.meta.env.BASE_URL}icon-192.png`, tag: d.tag ?? 'onion-memo-due' });
   });
 }
