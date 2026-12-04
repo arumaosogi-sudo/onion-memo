@@ -42,7 +42,11 @@ for (const userRef of await db.collection('users').listDocuments()) {
     .filter((t) => t.days >= 0 && t.days <= 3)
     .sort((a, b) => a.days - b.days || (b.starred ? 1 : 0) - (a.starred ? 1 : 0));
   if (!red.length) continue;
-  const devices = (await userRef.collection('devices').get()).docs;
+  let devices = (await userRef.collection('devices').get()).docs;
+  // Tokens saved by the removed Android (Capacitor) app: FCM accepts them but nothing can show a web push there.
+  const stale = devices.filter((d) => /; wv\)/.test(d.get('ua') || ''));
+  if (stale.length && !DRY) { await Promise.all(stale.map((d) => d.ref.delete())); pruned += stale.length; }
+  devices = devices.filter((d) => !stale.includes(d));
   if (!devices.length) continue;
   users++;
 
