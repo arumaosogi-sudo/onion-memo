@@ -102,7 +102,7 @@ export async function getCloudGeminiKey(uid: string): Promise<string | null> {
 }
 export const setCloudGeminiKey = (uid: string, key: string) => setDoc(settingsRef(uid), { geminiKey: key }, { merge: true });
 
-// Push devices: users/{uid}/devices/{fcmToken} (read by the daily sender in scripts/notify.mjs).
+// Push devices: users/{uid}/devices/{fcmToken} (read by the daily sender in functions/index.js).
 export const saveDevice = (uid: string, token: string) =>
   setDoc(doc(db, 'users', uid, 'devices', token), { token, ua: navigator.userAgent.slice(0, 200), updatedAt: Date.now() });
 export const removeDevice = (uid: string, token: string) => deleteDoc(doc(db, 'users', uid, 'devices', token));

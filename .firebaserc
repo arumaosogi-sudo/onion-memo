@@ -1,5 +1,7 @@
 {
-  "projects": {},
+  "projects": {
+    "default": "onion-memo-fbbe4"
+  },
   "targets": {},
   "etags": {}
 }

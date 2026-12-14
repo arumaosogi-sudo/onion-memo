@@ -1,6 +1,6 @@
 // Push notifications for tasks that are due soon ("red": today or within 3 days).
 // - Device opt-in: register the FCM service worker, get a token, store it under users/{uid}/devices.
-// - The daily 08:00 (Asia/Bangkok) sender is .github/workflows/notify.yml + scripts/notify.mjs.
+// - The daily 08:00 (Asia/Bangkok) sender is the Firebase scheduled function in functions/index.js.
 // Lazy-loaded together with Firebase (see account.ts).
 import { getMessaging, getToken, deleteToken, isSupported, onMessage } from 'firebase/messaging';
 import { getApp } from 'firebase/app';

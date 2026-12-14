@@ -11,5 +11,12 @@
         "supportEmail": "arumaosogi@gmail.com"
       }
     }
-  }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "nodejs22"
+    }
+  ]
 }

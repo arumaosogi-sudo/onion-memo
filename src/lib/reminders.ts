@@ -28,7 +28,7 @@ export async function localDailyReminder(tasks: Task[], now = new Date()): Promi
   const reg = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL);
   if (!reg) return;
   await reg.showNotification(`งานใกล้ส่ง ${list.length} งาน`, {
-    // Same tag as the 08:00 push (scripts/notify.mjs) so opening the app replaces it instead of stacking a second one.
+    // Same tag as the 08:00 push (functions/index.js) so opening the app replaces it instead of stacking a second one.
     body: reminderText(list, now), icon: `${import.meta.env.BASE_URL}icon-192.png`, tag: `due-${today}`,
   });
   try { localStorage.setItem(LOCAL_KEY, today); } catch { /* storage blocked */ }

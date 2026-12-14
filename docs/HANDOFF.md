@@ -36,7 +36,7 @@ git config user.email "6731503017@lamduan.mfu.ac.th"
 | อะไร | อยู่ที่ไหน | ใช้ทำอะไร |
 |---|---|---|
 | Gemini API key | ใส่ในแอป: บัญชี → ตั้งค่า AI (เก็บใน localStorage และซิงก์ไปบัญชี Firestore `users/{uid}/private/settings`) | AI ช่วยแยกหัวข้อ/รายละเอียด/วันส่ง |
-| Firebase service account (JSON) | GitHub → Settings → Secrets → `FIREBASE_SERVICE_ACCOUNT` เท่านั้น (ไฟล์ในเครื่องลบแล้ว) | ส่งแจ้งเตือนรายวัน |
+| Firebase CLI login (เจ้าของโปรเจกต์) | `npx firebase-tools login` บนเครื่องที่จะ deploy | deploy ฟังก์ชันแจ้งเตือน + rules (secret `FIREBASE_SERVICE_ACCOUNT` ใน GitHub ไม่ได้ใช้แล้ว ลบได้) |
 | Firebase CLI login | `npx firebase-tools login` บนเครื่องใหม่ | deploy `firestore.rules` |
 
 ค่า `src/lib/firebase-config.ts` และใน `public/firebase-messaging-sw.js` เป็น Firebase web config (เปิดเผยได้ตามปกติของ Firebase) ความปลอดภัยของข้อมูลอยู่ที่ `firestore.rules`
@@ -101,10 +101,9 @@ src/
     Celebrate.tsx         เอฟเฟกต์บันทึกแล้ว / เสร็จแล้ว
     Bits.tsx, Icons.tsx, Modal.tsx
 public/                   ไอคอน, manifest, firebase-messaging-sw.js
-scripts/notify.mjs        ตัวส่ง push รายวัน (firebase-admin)
+functions/index.js        ตัวส่ง push รายวัน 08:00 ไทย (Firebase scheduled function, asia-southeast1)
 .github/workflows/
   pages.yml               test → build (BASE_PATH=/onion-memo/) → deploy GitHub Pages
-  notify.yml              cron '0 1 * * *' (= 08:00 ไทย) + กดรันเองได้ (มี dry_run)
 firestore.rules           อ่าน/เขียนได้เฉพาะเจ้าของ users/{uid}/**
 docs/design/              ไฟล์ HTML ต้นแบบดีไซน์ + สคริปต์ Figma
 ```
@@ -121,10 +120,12 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 
 - **เว็บ**: push เข้า `main` → GitHub Actions `pages.yml` build + deploy เอง (~1–2 นาที)
 - **Firestore rules**: แก้ `firestore.rules` แล้ว `npx firebase-tools deploy --only firestore:rules --project onion-memo-fbbe4`
-- **ทดสอบแจ้งเตือน**: GitHub → Actions → "notify" → Run workflow (ติ๊ก `dry_run` = ดูเฉยๆ ไม่ส่ง) ดู log `date= users= sent= failed= pruned=`
-- **เปลี่ยนเวลาแจ้งเตือน**: แก้ cron ใน `.github/workflows/notify.yml` (เวลาเป็น UTC, ไทย = UTC+7)
+- **แจ้งเตือนรายวัน**: Firebase ฟังก์ชัน `dailyDuePush` (`functions/index.js`) รัน 08:00 ไทยตรงเวลา (ต้องใช้แพ็กเกจ Blaze; ใช้วันละครั้งอยู่ในโควตาฟรี) deploy: `npx firebase-tools deploy --only functions`
+- **ทดสอบแจ้งเตือน**: Google Cloud Console → Cloud Scheduler (asia-southeast1) → `firebase-schedule-dailyDuePush-asia-southeast1` → Force run แล้วดู log ใน Firebase Console → Functions → Logs (`date= users= sent= failed= pruned=`)
+- **เปลี่ยนเวลาแจ้งเตือน**: แก้ `schedule` ใน `functions/index.js` (เวลาไทยอยู่แล้ว) แล้ว deploy ใหม่
 - เคยลองตั้งเวลาเองในแอป + cron-job.org สั่งรันทุกชั่วโมง (PR #8–#12) แล้วตัดสินใจกลับมาใช้แบบเดิม 08:00 (4 ธ.ค. 2569) ต้องปิด cronjob ใน cron-job.org และลบ GitHub token "onion-memo cron" (ไม่งั้นจะสั่งรันทุกชั่วโมงแล้วส่งซ้ำทุกชั่วโมง)
-- **เปลี่ยนเงื่อนไขแจ้งเตือน**: แก้ช่วงวันใน `scripts/notify.mjs`
+- **เปลี่ยนเงื่อนไขแจ้งเตือน**: แก้ช่วงวันใน `functions/index.js`
+- เดิมใช้ GitHub Actions cron (ลบแล้ว ธ.ค. 2569): GitHub เริ่มรันช้า 7–15 ชม. แจ้งเตือน 08:00 มาตอนกลางคืน
 - Firebase Console → Authentication → Settings → Authorized domains ต้องมี `arumaosogi-sudo.github.io` (มีแล้ว)
 - โปรเจกต์ Vercel เก่ายังไม่ได้ลบ (ตั้งใจเก็บไว้) ไม่ได้ใช้แล้ว ลบได้ภายหลังที่ vercel.com
 
@@ -155,7 +156,7 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 4. AI ช่วยแยกด้วย Gemini จริง + ปรับ prompt แยก หัวข้อใหญ่ / รายละเอียด
 5. โลโก้มาสคอตหัวหอม, เปลี่ยนชื่อเป็น Onion Memo, repo `onion-memo`
 6. ติดดาวงานสำคัญ, บัญชี Google + ซิงก์ Firestore, แก้ล็อกอิน iPad Safari
-7. แจ้งเตือน push 08:00 งานสีแดง (FCM + GitHub Actions cron) ทดสอบส่งจริงแล้ว
+7. แจ้งเตือน push 08:00 งานสีแดง (FCM) เริ่มด้วย GitHub Actions cron แล้วย้ายไป Firebase scheduled function เพราะ GitHub ช้า
 8. หน้าโหลดตอนเปิดแอป + เข้าบัญชีเร็วขึ้น, ข้อความช่องพิมพ์ใหม่ + กรอบเข้มขึ้น, แตะทั้งกรอบเพื่อพิมพ์
 9. เอฟเฟกต์ บันทึกแล้ว (ม่วง) / เสร็จแล้ว (เขียว)
 
