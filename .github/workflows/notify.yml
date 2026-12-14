@@ -1,8 +1,8 @@
 name: Daily due-soon push (08:00 Bangkok)
 
+# Started every day at 08:00 Bangkok by cron-job.org, which calls workflow_dispatch (see docs/HANDOFF.md).
+# No GitHub `schedule`: it ran this job 1–8 hours late (Dec 2026), and a late run would send a second push.
 on:
-  schedule:
-    - cron: '0 1 * * *'   # 01:00 UTC = 08:00 Asia/Bangkok (GitHub may start a few minutes late)
   workflow_dispatch:
     inputs:
       dry_run:
