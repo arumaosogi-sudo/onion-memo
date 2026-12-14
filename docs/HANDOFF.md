@@ -62,7 +62,7 @@ git config user.email "6731503017@lamduan.mfu.ac.th"
   - ลบบัญชี: บัญชี → "ลบบัญชี…" → เลือกบัญชี Google ยืนยัน → ลบ `users/{uid}/tasks|devices|private` แล้วลบ Auth user (`deleteAccount` ใน `cloud.ts`)
 - **แจ้งเตือน**
   - ในแอป: เปิดแอปวันละครั้งจะแจ้งงานใกล้ส่ง (`reminders.ts`)
-  - Push จริง (FCM) แม้ปิดแอป: ทุกวัน **08:00 เวลาไทย** เฉพาะงานสีแดง (ส่งวันนี้ถึงอีก 3 วัน ไม่รวมงานเลยกำหนด) งานติดดาวขึ้นก่อน (GitHub อาจเริ่มรันช้ากว่าเวลาตั้งได้หลายชั่วโมง)
+  - Push จริง (FCM) แม้ปิดแอป: ทุกวัน **08:00 เวลาไทย** เฉพาะงานสีแดง (ส่งวันนี้ถึงอีก 3 วัน ไม่รวมงานเลยกำหนด) งานติดดาวขึ้นก่อน (cron-job.org สั่งรันตรงเวลา ดูข้อ 4)
   - เปิดทีละเครื่อง: บัญชี → 🔔 → เปิด, iPhone/iPad ต้อง "เพิ่มลงหน้าจอโฮม" แล้วเปิดจากไอคอนก่อน
 - **PWA**: manifest + ไอคอน ติดตั้งลงหน้าจอโฮมได้, โหมดมืดตาม `prefers-color-scheme`
   - เปิดได้แม้ออฟไลน์: `public/firebase-messaging-sw.js` (ตัวเดียวกับ push) แคชหน้าแอป (network ก่อน) และไฟล์ build `/assets/` (cache ก่อน) อ่านรายการไฟล์จาก `asset-manifest.json` ที่ `vite build` สร้าง ไฟล์ build เก่าถูกลบเอง; ลงทะเบียน SW ตอนเปิดแอป (`main.tsx`, เฉพาะ production)
@@ -104,7 +104,7 @@ public/                   ไอคอน, manifest, firebase-messaging-sw.js
 scripts/notify.mjs        ตัวส่ง push รายวัน (firebase-admin)
 .github/workflows/
   pages.yml               test → build (BASE_PATH=/onion-memo/) → deploy GitHub Pages
-  notify.yml              cron '0 1 * * *' (= 08:00 ไทย) + กดรันเองได้ (มี dry_run)
+  notify.yml              ไม่มี schedule: cron-job.org เรียก workflow_dispatch ทุกวัน 08:00 + กดรันเองได้ (มี dry_run)
 firestore.rules           อ่าน/เขียนได้เฉพาะเจ้าของ users/{uid}/**
 docs/design/              ไฟล์ HTML ต้นแบบดีไซน์ + สคริปต์ Figma
 ```
@@ -122,8 +122,11 @@ docs/design/              ไฟล์ HTML ต้นแบบดีไซน์
 - **เว็บ**: push เข้า `main` → GitHub Actions `pages.yml` build + deploy เอง (~1–2 นาที)
 - **Firestore rules**: แก้ `firestore.rules` แล้ว `npx firebase-tools deploy --only firestore:rules --project onion-memo-fbbe4`
 - **ทดสอบแจ้งเตือน**: GitHub → Actions → "notify" → Run workflow (ติ๊ก `dry_run` = ดูเฉยๆ ไม่ส่ง) ดู log `date= users= sent= failed= pruned=`
-- **เปลี่ยนเวลาแจ้งเตือน**: แก้ cron ใน `.github/workflows/notify.yml` (เวลาเป็น UTC, ไทย = UTC+7)
-- เคยลองตั้งเวลาเองในแอป + cron-job.org สั่งรันทุกชั่วโมง (PR #8–#12) แล้วตัดสินใจกลับมาใช้แบบเดิม 08:00 (4 ธ.ค. 2569) ต้องปิด cronjob ใน cron-job.org และลบ GitHub token "onion-memo cron" (ไม่งั้นจะสั่งรันทุกชั่วโมงแล้วส่งซ้ำทุกชั่วโมง)
+- **แจ้งเตือน 08:00 (สำคัญ)**: GitHub `schedule` รันช้า 1–8 ชม. (ธ.ค. 2569) จึงใช้ cron-job.org (ฟรี) สั่งรันวันละครั้ง เปลี่ยนเวลาแจ้งเตือนได้ที่ cron-job.org
+  1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate: เฉพาะ repo `onion-memo`, Permissions → Actions = Read and write (จดวันหมดอายุไว้ต่ออายุ ถ้าหมดอายุแจ้งเตือนจะหยุดเงียบๆ)
+  2. cron-job.org → Create cronjob: URL `https://api.github.com/repos/arumaosogi-sudo/onion-memo/actions/workflows/notify.yml/dispatches`, Every day at 8:00, Time zone Asia/Bangkok
+  3. IMPORT FROM CURL: `curl -X POST -H "Accept: application/vnd.github+json" -H "Authorization: Bearer <token>" -H "X-GitHub-Api-Version: 2022-11-28" -H "Content-Type: application/json" -d '{"ref":"main"}' <URL ข้อ 2>` → SAVE → TEST RUN ได้ 204
+- เคยลองให้ผู้ใช้เลือกเวลาเอง + สั่งรันทุกชั่วโมง (PR #8–#12) แล้วเลิกใช้ (4 ธ.ค. 2569) เหลือสั่งรันวันละครั้ง 08:00
 - **เปลี่ยนเงื่อนไขแจ้งเตือน**: แก้ช่วงวันใน `scripts/notify.mjs`
 - Firebase Console → Authentication → Settings → Authorized domains ต้องมี `arumaosogi-sudo.github.io` (มีแล้ว)
 - โปรเจกต์ Vercel เก่ายังไม่ได้ลบ (ตั้งใจเก็บไว้) ไม่ได้ใช้แล้ว ลบได้ภายหลังที่ vercel.com
